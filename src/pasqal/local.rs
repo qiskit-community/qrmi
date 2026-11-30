@@ -131,14 +131,18 @@ impl QuantumResource for PasqalLocal {
     }
 
     async fn acquire(&mut self) -> Result<String> {
-        if let (Some(job_uid), Some(job_id)) = (self.job_uid, &self.job_id) {
-            let session = self.api_client.create_session(job_uid, job_id).await?;
-            Ok(session.id)
-        } else {
-            Err(QrmiError::InvalidConfig(
-                "QRMI_JOB_UID and QRMI_JOB_ID must be set to acquire".to_string(),
-            ))
-        }
+        let (Some(job_uid), Some(job_id)) = (self.job_uid, self.job_id.as_deref()) else {
+            let missing = match (self.job_uid, &self.job_id) {
+                (None, None) => "QRMI_JOB_UID and QRMI_JOB_ID",
+                (None, _) => "QRMI_JOB_UID",
+                _ => "QRMI_JOB_ID",
+            };
+            return Err(QrmiError::InvalidConfig(format!(
+                "{missing} must be set to acquire"
+            )));
+        };
+        let session = self.api_client.create_session(job_uid, job_id).await?;
+        Ok(session.id)
     }
 
     async fn release(&mut self, id: &str) -> Result<()> {
