@@ -183,7 +183,7 @@ impl QuantumResource for PasqalLocal {
                 reason: format!("results not available (current status: {:?})", job.status),
             });
         };
-        Ok(TaskResult { value: results })
+        super::build_task_result(&results, job.sequence)
     }
 
     async fn task_logs(&mut self, task_id: &str) -> Result<String> {

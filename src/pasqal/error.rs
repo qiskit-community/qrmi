@@ -32,6 +32,10 @@ pub enum PasqalError {
     /// A CUDA-Q sequence payload could not be parsed as JSON.
     #[error("failed to parse CUDA-Q sequence payload: {0}")]
     InvalidCudaqSequence(String),
+
+    /// The backend returned results without a `counter`.
+    #[error("invalid Pulser results: {0}")]
+    InvalidResults(String),
 }
 
 impl PasqalError {
@@ -39,6 +43,7 @@ impl PasqalError {
         match self {
             PasqalError::InvalidDeviceType(_) => QrmiErrorKind::InvalidInput,
             PasqalError::InvalidCudaqSequence(_) => QrmiErrorKind::InvalidInput,
+            PasqalError::InvalidResults(_) => QrmiErrorKind::Other,
         }
     }
 }

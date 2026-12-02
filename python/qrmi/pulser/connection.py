@@ -53,25 +53,11 @@ _COMPATIBLE_RESOURCE_TYPES: tuple[ResourceType] = (
 )
 
 
-def _normalize_json_payload(payload: Any) -> dict[str, Any]:
-    """Return payload as a dictionary from JSON text or dict."""
-    if isinstance(payload, str):
-        normalized = json.loads(payload)
-    else:
-        raise TypeError("Unsupported payload type. Expected JSON string or dict.")
-
-    if not isinstance(normalized, dict):
-        raise TypeError("Invalid payload. Expected a JSON object.")
-
-    return normalized
-
-
 class PulserQRMIConnection(RemoteConnection):
     """A connection to Pasqal QRMI resources, to submit Sequences to QPUs."""
 
     def __init__(self, qrmi: QuantumResource | None = None) -> None:
         self._qrmi = qrmi or self._resolve_single_resource()
-        self._task_sequences: dict[str, pulser.Sequence] = {}
         self._current_batch_id = None
 
         _type: ResourceType = self._qrmi.resource_type()
@@ -82,23 +68,9 @@ class PulserQRMIConnection(RemoteConnection):
                 f" got: '{_type}'"
             )
 
-    @staticmethod
-    def _resolve_single_resource() -> QuantumResource:
-        """Return the only accessible QRMI resource in the current job context."""
-        resources = QRMIService().resources()
-        if len(resources) == 1:
-            return resources[0]
-        if len(resources) == 0:
-            raise RuntimeError(
-                "No accessible QRMI resource found. "
-                "Specify one explicitly with PulserQRMIConnection(qrmi=...)."
-            )
-        resource_ids = ", ".join(resource.resource_id() for resource in resources)
-        raise ValueError(
-            "Multiple QRMI resources are available in this job context: "
-            f"{resource_ids}. Specify one explicitly with "
-            "PulserQRMIConnection(qrmi=...)."
-        )
+    # ------------------------------------------------------------------
+    # RemoteConnection interface
+    # ------------------------------------------------------------------
 
     def supports_open_batch(self) -> bool:
         """Flag to confirm this class doesn't support open batch creation."""
@@ -127,35 +99,6 @@ class PulserQRMIConnection(RemoteConnection):
                 continue
             devices[name] = dev
         return devices
-
-    def get_batch_logs(self, batch_id: str | None = None) -> Sequence[str]:
-        """Get the logs from the batch through the `qrmi.task_logs` interface."""
-        if batch_id is None:
-            logger.info("No batch ID provided, fetching logs from last batch")
-            batch_id = self._current_batch_id
-
-        job_ids = self._get_job_ids(batch_id)
-        logs = []
-        for job_id in job_ids:
-            try:
-                job_logs = self._qrmi.task_logs(job_id)
-                logs.append(job_logs)
-            except RuntimeError as err:
-                logger.warning("Failed to fetch logs for job %s: %s", job_id, err)
-        return tuple(logs)
-
-    def cancel_batch_jobs(self, batch_id: str | None = None) -> None:
-        """Cancel all jobs in the batch through the `qrmi.task_stop` interface."""
-        if batch_id is None:
-            logger.info("No batch ID provided, stopping logs from last batch")
-            batch_id = self._current_batch_id
-
-        job_ids = self._get_job_ids(batch_id)
-        for job_id in job_ids:
-            try:
-                self._qrmi.task_stop(job_id)
-            except RuntimeError as err:
-                logger.warning("Failed to stop job %s: %s", job_id, err)
 
     def _fetch_result(
         self, batch_id: str, job_ids: list[str] | None
@@ -216,13 +159,7 @@ class PulserQRMIConnection(RemoteConnection):
             if status == JobStatus.DONE:
                 try:
                     result = self._task_result_to_results(job_id)
-                except (
-                    RemoteResultsError,
-                    json.JSONDecodeError,
-                    KeyError,
-                    TypeError,
-                    ValueError,
-                ):
+                except RemoteResultsError:
                     logger.warning(
                         "Failed to parse QRMI result for job %s", job_id, exc_info=True
                     )
@@ -284,7 +221,6 @@ class PulserQRMIConnection(RemoteConnection):
             )
             task_id = self._qrmi.task_start(payload)
             logger.info("task start: %s", task_id)
-            self._task_sequences[task_id] = seq_to_submit
             new_job_ids.append(task_id)
 
         batch_id = self._batch_id_from_job_ids(new_job_ids)
@@ -295,6 +231,78 @@ class PulserQRMIConnection(RemoteConnection):
                 self._wait_job_execution(job_id)
 
         return RemoteResults(batch_id=batch_id, connection=self, job_ids=new_job_ids)
+
+    def _get_job_ids(self, batch_id: str) -> list[str]:
+        """Retrieve the list of Job IDs from the Batch ID"""
+        return batch_id.split("|")
+
+    def _close_batch(self, batch_id: str) -> None:
+        """Closes a batch using its ID."""
+        raise NotImplementedError(  # pragma: no cover
+            "Unable to close batch through this remote connection"
+        )
+
+    # ------------------------------------------------------------------
+    # QRMI-specific public API
+    # ------------------------------------------------------------------
+
+    def get_batch_logs(self, batch_id: str | None = None) -> Sequence[str]:
+        """Get the logs from the batch through the `qrmi.task_logs` interface."""
+        if batch_id is None:
+            logger.info("No batch ID provided, fetching logs from last batch")
+            batch_id = self._current_batch_id
+
+        job_ids = self._get_job_ids(batch_id)
+        logs = []
+        for job_id in job_ids:
+            try:
+                job_logs = self._qrmi.task_logs(job_id)
+                logs.append(job_logs)
+            except RuntimeError as err:
+                logger.warning("Failed to fetch logs for job %s: %s", job_id, err)
+        return tuple(logs)
+
+    def cancel_batch_jobs(self, batch_id: str | None = None) -> None:
+        """Cancel all jobs in the batch through the `qrmi.task_stop` interface."""
+        if batch_id is None:
+            logger.info("No batch ID provided, stopping logs from last batch")
+            batch_id = self._current_batch_id
+
+        job_ids = self._get_job_ids(batch_id)
+        for job_id in job_ids:
+            try:
+                self._qrmi.task_stop(job_id)
+            except RuntimeError as err:
+                logger.warning("Failed to stop job %s: %s", job_id, err)
+
+    def get_batch_results(self, batch_id: str | None = None) -> Sequence[Results]:
+        """Get the results of every job in the batch, in submission order."""
+        if batch_id is None:
+            logger.info("No batch ID provided, fetching results from last batch")
+            batch_id = self._current_batch_id
+        return self._fetch_result(batch_id, None)
+
+    # ------------------------------------------------------------------
+    # Internal helpers
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _resolve_single_resource() -> QuantumResource:
+        """Return the only accessible QRMI resource in the current job context."""
+        resources = QRMIService().resources()
+        if len(resources) == 1:
+            return resources[0]
+        if len(resources) == 0:
+            raise RuntimeError(
+                "No accessible QRMI resource found. "
+                "Specify one explicitly with PulserQRMIConnection(qrmi=...)."
+            )
+        resource_ids = ", ".join(resource.resource_id() for resource in resources)
+        raise ValueError(
+            "Multiple QRMI resources are available in this job context: "
+            f"{resource_ids}. Specify one explicitly with "
+            "PulserQRMIConnection(qrmi=...)."
+        )
 
     @staticmethod
     def _batch_id_from_job_ids(job_ids: list[str]) -> str:
@@ -313,49 +321,51 @@ class PulserQRMIConnection(RemoteConnection):
                 return
             time.sleep(JOB_EXECUTION_POLLING_INTERVAL_S)
 
-    def _get_job_ids(self, batch_id: str) -> list[str]:
-        """Retrieve the list of Job IDs from the Batch ID"""
-        return batch_id.split("|")
-
-    def _close_batch(self, batch_id: str) -> None:
-        """Closes a batch using its ID."""
-        raise NotImplementedError(  # pragma: no cover
-            "Unable to close batch through this remote connection"
-        )
-
     @staticmethod
     def _to_job_status(status: TaskStatus) -> JobStatus:
         return _QRMI_TASK_STATUS_MAP.get(status, JobStatus.ERROR)
 
     def _task_result_to_results(self, task_id: str) -> Results:
-        """
-        Fetch final results from the QRMI and parse them in a pulser.Results object
+        """Fetch a task result from QRMI and parse it into a pulser.Results object.
+
+        Raises:
+            RemoteResultsError: if the payload is not a JSON object, or its
+                sequence or counter is missing or malformed.
         """
         raw_result = self._qrmi.task_result(task_id).value
-        parsed_result = _normalize_json_payload(raw_result)
-
-        counter_payload = parsed_result.get("counter")
-        if not isinstance(counter_payload, dict):
+        try:
+            parsed_result = json.loads(raw_result)
+        except json.JSONDecodeError as err:
             raise RemoteResultsError(
-                f"Unsupported counter payload for task {task_id!r}: {counter_payload!r}."
+                f"Task {task_id!r} result is not valid JSON: {raw_result!r}."
+            ) from err
+        if not isinstance(parsed_result, dict):
+            raise RemoteResultsError(
+                f"Task {task_id!r} result is not a JSON object: {raw_result!r}."
             )
 
-        bitstring_counts = {
-            str(bitstring): int(count)
-            for bitstring, count in counter_payload.items()
-            if isinstance(count, (int, float))
-        }
-        if not bitstring_counts:
+        sequence_repr = parsed_result.get("sequence")
+        if not isinstance(sequence_repr, str):
             raise RemoteResultsError(
-                f"No valid counts found in task {task_id!r} payload: {parsed_result!r}."
+                f"Task {task_id!r} result has no sequence; the backend may not "
+                "support returning it."
             )
+        try:
+            sequence = pulser.Sequence.from_abstract_repr(sequence_repr)
+        # Pulser raises JSON, jsonschema and attribute errors on malformed input.
+        except Exception as err:  # pylint: disable=broad-exception-caught
+            raise RemoteResultsError(
+                f"Task {task_id!r} result has an invalid sequence: {err}"
+            ) from err
 
-        sequence = self._task_sequences.get(task_id)
-        if sequence is None:
-            raise RemoteResultsError(f"Missing sequence context for task {task_id!r}.")
+        counter = parsed_result.get("counter")
+        if not isinstance(counter, dict):
+            raise RemoteResultsError(
+                f"Task {task_id!r} result has no valid counter: {counter!r}."
+            )
 
         return Results.from_final_bitstrings(
             atom_order=sequence.get_register(include_mappable=True).qubit_ids,
             total_duration=sequence.get_duration(),
-            final_bitstrings=bitstring_counts,
+            final_bitstrings=counter,
         )

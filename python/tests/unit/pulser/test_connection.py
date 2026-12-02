@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 import pulser
 import pytest
-from pulser.backend.remote import RemoteResultsError
+from pulser.backend.remote import RemoteResults, RemoteResultsError
 from pulser.exceptions.serialization import DeserializeDeviceError
 from pulser.backend.results import Results
 from qrmi import (
@@ -14,7 +14,7 @@ from qrmi import (
     _get_job_env_list,
     get_job_qpu_resources_and_types,
 )
-from qrmi.pulser.connection import PulserQRMIConnection, _normalize_json_payload
+from qrmi.pulser.connection import PulserQRMIConnection
 import qrmi.pulser.connection as connection_module
 
 
@@ -65,8 +65,12 @@ class _FakeQRMI:
 
     @staticmethod
     def task_result(_job_id):
-        """Return a successful Pasqal-style counter payload."""
-        return _TaskResult('{"counter":{"0":3}}')
+        """Return a successful Pasqal-style counter payload with its sequence."""
+        return _TaskResult(
+            json.dumps(
+                {"counter": {"0": 3}, "sequence": _build_sequence().to_abstract_repr()}
+            )
+        )
 
     def task_stop(self, job_id):
         """Track stopped jobs."""
@@ -91,20 +95,6 @@ def _clear_job_qpu_env(monkeypatch) -> None:
         "QRMI_LIST_DELIMITER",
     ):
         monkeypatch.delenv(name, raising=False)
-
-
-def test_normalize_json_payload_raises_unsupported() -> None:
-    """Raise when the payload is not a dict or list."""
-    with pytest.raises(
-        TypeError, match="Unsupported payload type. Expected JSON string or dict."
-    ):
-        _normalize_json_payload(42)
-
-
-def test_normalize_json_payload_raises_invalid() -> None:
-    """Raise when the payload is a string but not valid JSON."""
-    with pytest.raises(TypeError, match="Invalid payload. Expected a JSON object."):
-        _normalize_json_payload("[]")
 
 
 def test_job_qpu_env_uses_qrmi_names_first(monkeypatch) -> None:
@@ -374,7 +364,6 @@ def test_submit_builds_parametrized_sequence(monkeypatch):
 
     sequence.build.assert_called_once_with(theta=0.5)
     built_sequence.to_abstract_repr.assert_called_once()
-    assert connection._task_sequences["task-1"] is built_sequence
 
 
 def test_remote_results_return_results() -> None:
@@ -392,6 +381,45 @@ def test_remote_results_return_results() -> None:
     assert isinstance(results[0], Results)
     assert "bitstrings" in results[0].get_result_tags()
     assert results[0].final_bitstrings == {"0": 3}
+
+
+def test_remote_results_from_previous_session() -> None:
+    """Rebuild results from task IDs alone, without submitting in this connection."""
+    connection = PulserQRMIConnection(qrmi=_FakeQRMI())  # type: ignore[arg-type]
+    remote_results = RemoteResults(
+        batch_id="job-1", connection=connection, job_ids=["job-1"]
+    )
+
+    results = remote_results.results
+
+    assert results[0].final_bitstrings == {"0": 3}
+    assert results[0].atom_order == ("q0",)
+    assert results[0].total_duration == _build_sequence().get_duration()
+
+
+def test_get_batch_results_returns_one_result_per_job() -> None:
+    """Fetch results for every job of the batch, defaulting to the last batch."""
+    connection = PulserQRMIConnection(qrmi=_FakeQRMI())  # type: ignore[arg-type]
+    connection._current_batch_id = "job-1|job-2"
+
+    results = connection.get_batch_results()
+
+    assert [r.final_bitstrings for r in results] == [{"0": 3}, {"0": 3}]
+
+
+def test_results_skip_payload_without_sequence() -> None:
+    """Return no available results when the payload carries no sequence."""
+
+    class _NoSequenceQRMI(_FakeQRMI):
+        @staticmethod
+        def task_result(_job_id):
+            """Return a counter-only payload."""
+            return _TaskResult('{"counter":{"0":3}}')
+
+    connection = PulserQRMIConnection(qrmi=_NoSequenceQRMI())  # type: ignore[arg-type]
+    remote_results = RemoteResults(batch_id="job-1", connection=connection)
+
+    assert remote_results.get_available_results() == {}
 
 
 def test_remote_results_raise_when_task_is_running() -> None:
@@ -424,6 +452,40 @@ def test_get_available_results_ignores_bad_payload() -> None:
     )
 
     assert remote_results.get_available_results() == {}
+
+
+_SEQ = object()  # replaced by a valid serialized sequence
+
+
+@pytest.mark.parametrize(
+    "payload, match",
+    [
+        ("not-json", "not valid JSON"),
+        ([], "not a JSON object"),
+        ({"counter": {"0": 3}}, "no sequence"),
+        ({"counter": {"0": 3}, "sequence": None}, "no sequence"),
+        ({"counter": {"0": 3}, "sequence": "{}"}, "invalid sequence"),
+        ({"counter": {"0": 3}, "sequence": "[]"}, "invalid sequence"),
+        ({"sequence": _SEQ}, "no valid counter"),
+        ({"counter": [3], "sequence": _SEQ}, "no valid counter"),
+    ],
+)
+def test_task_result_rejects_malformed_payload(payload, match) -> None:
+    """Raise RemoteResultsError with a clear message for each malformed payload."""
+    if isinstance(payload, dict) and payload.get("sequence") is _SEQ:
+        payload = {**payload, "sequence": _build_sequence().to_abstract_repr()}
+    raw = payload if isinstance(payload, str) else json.dumps(payload)
+
+    class _PayloadQRMI(_FakeQRMI):
+        @staticmethod
+        def task_result(_job_id):
+            """Return the parametrized payload."""
+            return _TaskResult(raw)
+
+    connection = PulserQRMIConnection(qrmi=_PayloadQRMI())  # type: ignore[arg-type]
+
+    with pytest.raises(RemoteResultsError, match=match):
+        connection._task_result_to_results("job-1")
 
 
 def test_wrong_device_type() -> None:

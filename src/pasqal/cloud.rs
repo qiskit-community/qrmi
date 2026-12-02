@@ -221,13 +221,6 @@ impl PasqalCloud {
         self.task_status_from_job_id(job_id).await
     }
 
-    async fn task_result_from_cudaq(&mut self, task_id: &str) -> Result<TaskResult> {
-        let job = self.api_client.get_cudaq_job(task_id).await?;
-        Ok(TaskResult {
-            value: Self::normalize_cudaq_result(&job.data.result),
-        })
-    }
-
     fn task_kind(&self, task_id: &str) -> PasqalTaskKind {
         match self.task_kinds.get(task_id).copied() {
             Some(kind) => kind,
@@ -313,10 +306,15 @@ impl QuantumResource for PasqalCloud {
     async fn task_result(&mut self, task_id: &str) -> Result<TaskResult> {
         match self.task_kind(task_id) {
             PasqalTaskKind::Pulser => {
-                let resp = self.api_client.get_batch_results(task_id).await?;
-                Ok(TaskResult { value: resp })
+                let results = self.api_client.get_batch_results(task_id).await?;
+                let batch = self.api_client.get_batch(task_id).await?;
+                super::build_task_result(&results, batch.data.sequence_builder)
             }
-            PasqalTaskKind::Cudaq => self.task_result_from_cudaq(task_id).await,
+            PasqalTaskKind::Cudaq => {
+                let job = self.api_client.get_cudaq_job(task_id).await?;
+                // The CUDA-Q endpoint does not return a sequence.
+                super::build_task_result(&Self::normalize_cudaq_result(&job.data.result), None)
+            }
         }
     }
 

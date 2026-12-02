@@ -35,6 +35,9 @@ pub struct JobResponse {
     pub user_id: String,
     pub status: JobStatus,
     pub results: Option<String>,
+    /// Only returned by `GET /jobs/{id}` on Warden versions that expose it.
+    #[serde(default)]
+    pub sequence: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
