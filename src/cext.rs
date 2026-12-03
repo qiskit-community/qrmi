@@ -772,7 +772,7 @@ pub unsafe extern "C" fn qrmi_config_resource_names_get(
 /// @ingroup Qrmi
 /// Returns the last error message that occurred during an FFI call from C to Rust.
 /// This function is designed to be thread-safe by using thread-local storage, ensuring that
-/// each thread retrieves its own error message independently.etrieves the most recent error
+/// each thread retrieves its own error message independently. Retrieves the most recent error
 /// encountered during API call.
 ///
 /// # Behavior
