@@ -770,10 +770,11 @@ pub unsafe extern "C" fn qrmi_config_resource_names_get(
 }
 
 /// @ingroup Qrmi
-/// Returns the last error message that occurred during an FFI call from C to Rust.
-/// This function is designed to be thread-safe by using thread-local storage, ensuring that
-/// each thread retrieves its own error message independently.etrieves the most recent error
-/// encountered during API call.
+/// Retrieves and clears the most recent error message recorded by a failed API call
+/// on the current thread.
+///
+/// The error state is stored in thread-local storage, so each thread sees only its
+/// own errors and this function is thread-safe.
 ///
 /// # Behavior
 /// * If an error was previously set in the current thread via set_last_error(), this function returns a pointer to a null-terminated C string (const char*) containing the error message.
@@ -802,8 +803,8 @@ pub unsafe extern "C" fn qrmi_config_resource_names_get(
 #[no_mangle]
 pub unsafe extern "C" fn qrmi_get_last_error() -> *mut c_char {
     crate::common::initialize();
-    LAST_ERROR.with(|cell| match &*cell.borrow() {
-        Some(cstr) => cstr.clone().into_raw(),
+    LAST_ERROR.with(|cell| match cell.borrow_mut().take() {
+        Some(cstr) => cstr.into_raw(),
         None => std::ptr::null_mut(),
     })
 }
@@ -2801,3 +2802,7 @@ pub unsafe extern "C" fn qrmi_service_resources_free(
     // shows up under this file's `QrmiService` Doxygen group.
     unsafe { qrmi_provider_resources_free(resources) }
 }
+
+#[cfg(test)]
+#[path = "tests/cext.rs"]
+mod tests;
