@@ -16,7 +16,8 @@ fn take_last_error() -> Option<String> {
 // Each #[test] runs on its own thread, so LAST_ERROR starts empty here.
 #[test]
 fn last_error_is_cleared_after_read() {
-    assert_eq!(take_last_error(), None);
+    // Discard any error left over on this thread so the test doesn't depend on thread isolation.
+    let _ = take_last_error();
 
     let cnf = unsafe { qrmi_config_load(c"/nonexistent/qrmi_config.json".as_ptr()) };
     assert!(cnf.is_null());
