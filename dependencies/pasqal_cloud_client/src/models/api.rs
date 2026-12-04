@@ -57,6 +57,8 @@ pub struct CreateCudaqJobResponseData {
 pub struct GetBatchResponseData {
     pub status: JobStatus,
     pub job_ids: Vec<String>,
+    #[serde(default)]
+    pub sequence_builder: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
