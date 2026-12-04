@@ -36,8 +36,8 @@ impl PasqalLocal {
     /// * `backend_name` - The name of the backend/device to use
     ///
     /// # Environment variables
-    /// * `QRMI_JOB_UID`: uid of the slurm job. Only required by `acquire()`.
-    /// * `QRMI_JOB_ID`: id of the slurm job. Only required by `acquire()`.
+    /// * `QRMI_JOB_UID`: uid of the scheduler job. Only required by `acquire()`.
+    /// * `QRMI_JOB_ID`: id of the scheduler job. Only required by `acquire()`.
     /// * `<backend_name>_QRMI_WARDEN_URL`: URL of the pasqd middleware (warden).
     ///   Falls back to the deprecated `<backend_name>_QRMI_URL` if not set.
     /// * `<backend_name>_QRMI_JOB_ACQUISITION_TOKEN`: Warden session used by
