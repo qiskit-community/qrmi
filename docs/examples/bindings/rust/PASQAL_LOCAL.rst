@@ -31,16 +31,16 @@ that a ``.env`` file is available under the current directory.
 
 .. _this example: https://github.com/qiskit-community/qrmi/tree/main/examples/qrmi/rust/pasqal_local
 
-+-----------------------------------+-----------------------------------+
-| Environment variables             | Descriptions                      |
-+===================================+===================================+
-| ``<backend_name>_QRMI_URL``       | URL of the QPU middleware         |
-|                                   | (e.g. ``http://localhost:4207``)  |
-+-----------------------------------+-----------------------------------+
-| ``QRMI_JOB_UID``                  | ID of the user executing the job  |
-+-----------------------------------+-----------------------------------+
-| ``QRMI_JOB_ID``                   | ID of the job                     |
-+-----------------------------------+-----------------------------------+
++------------------------------------+------------------------------------------------------------------------------------+
+| Environment variables              | Descriptions                                                                       |
++====================================+====================================================================================+
+| ``<backend_name>_QRMI_WARDEN_URL`` | URL of the QPU middleware                                                          |
+|                                    | (e.g. ``http://localhost:4207``)                                                   |
++------------------------------------+------------------------------------------------------------------------------------+
+| ``QRMI_JOB_UID``                   | ID of the user executing the job. Only required by ``acquire()``                   |
++------------------------------------+------------------------------------------------------------------------------------+
+| ``QRMI_JOB_ID``                    | ID of the job. Only required by ``acquire()``                                      |
++------------------------------------+------------------------------------------------------------------------------------+
 
 Where ``<backend_name>`` is the backend name passed via ``--backend``
 (e.g. ``PASQAL_LOCAL``).
