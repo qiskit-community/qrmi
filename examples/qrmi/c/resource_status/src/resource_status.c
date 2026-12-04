@@ -145,8 +145,10 @@ int main(int argc, char *argv[]) {
     fprintf(stdout,
             "this resource has no queue / does not report pending job count\n");
   } else {
+    const char *last_error = qrmi_get_last_error();
     fprintf(stderr, "qrmi_resource_status_pending_job_count() failed: %s\n",
-            qrmi_get_last_error());
+            last_error);
+    qrmi_string_free((char *)last_error);
   }
 
   qrmi_resource_status_free(status);

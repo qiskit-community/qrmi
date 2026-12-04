@@ -63,13 +63,14 @@ typedef struct {
  * @return Always 2 (number of values pushed: nil, errmsg).
  */
 static int push_qrmi_error(lua_State *L, QrmiReturnCode rc) {
-    const char *err = qrmi_get_last_error();
+    char *err = qrmi_get_last_error();
     lua_pushnil(L);
     if (err) {
         lua_pushstring(L, err);
     } else {
         lua_pushfstring(L, "qrmi error (code=%d)", (int)rc);
     }
+    qrmi_string_free(err);
     return 2;
 }
 
@@ -173,9 +174,10 @@ static int l_qrmi_new(lua_State *L) {
 
     QrmiQuantumResource *handle = qrmi_resource_new(resource_id, type);
     if (!handle) {
-        const char *err = qrmi_get_last_error();
+        char *err = qrmi_get_last_error();
         lua_pushnil(L);
         lua_pushstring(L, err ? err : "qrmi_resource_new failed");
+        qrmi_string_free(err);
         return 2;
     }
 
@@ -314,9 +316,10 @@ static int l_qrmi_new_from_config(lua_State *L) {
     free_config_pairs(pairs, count);
 
     if (!handle) {
-        const char *err = qrmi_get_last_error();
+        char *err = qrmi_get_last_error();
         lua_pushnil(L);
         lua_pushstring(L, err ? err : "qrmi_resource_new_from_config failed");
+        qrmi_string_free(err);
         return 2;
     }
 
@@ -1302,9 +1305,10 @@ static int l_qrmi_load_config(lua_State *L) {
 
     QrmiConfig *handle = qrmi_config_load(filename);
     if (!handle) {
-        const char *err = qrmi_get_last_error();
+        char *err = qrmi_get_last_error();
         lua_pushnil(L);
         lua_pushstring(L, err ? err : "qrmi_config_load failed");
+        qrmi_string_free(err);
         return 2;
     }
 
@@ -1364,9 +1368,10 @@ static int l_config_resource_def(lua_State *L) {
 
     QrmiResourceDef *def = qrmi_config_resource_def_get(ud->handle, resource_id);
     if (!def) {
-        const char *err = qrmi_get_last_error();
+        char *err = qrmi_get_last_error();
         lua_pushnil(L);
         lua_pushstring(L, err ? err : "qrmi_config_resource_def_get failed");
+        qrmi_string_free(err);
         return 2;
     }
 
