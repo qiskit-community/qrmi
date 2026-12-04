@@ -153,6 +153,7 @@ int main(int argc, char *argv[]) {
     const char *last_error = qrmi_get_last_error();
     fprintf(stderr, "qrmi_resource_release() failed. %s(%d)\n", last_error,
             qrmi_get_last_error_kind());
+    qrmi_string_free((char *)last_error);
   }
   qrmi_string_free(acquisition_token);
 

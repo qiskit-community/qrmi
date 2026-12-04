@@ -1264,7 +1264,9 @@ pub unsafe extern "C" fn qrmi_resource_status_reason(status: *mut ResourceStatus
 ///     } else if (rc == QRMI_RETURN_CODE_UNSUPPORTED_FUNCTION_ERROR) {
 ///       printf("this vendor does not report health information\n");
 ///     } else {
-///       printf("qrmi_resource_status_healthy() failed: %s\n", qrmi_get_last_error());
+///       char *err = qrmi_get_last_error();
+///       printf("qrmi_resource_status_healthy() failed: %s\n", err);
+///       qrmi_string_free(err);
 ///     }
 ///     qrmi_resource_status_free(status);
 ///   }
@@ -1316,7 +1318,9 @@ pub unsafe extern "C" fn qrmi_resource_status_healthy(
 ///     } else if (rc == QRMI_RETURN_CODE_UNSUPPORTED_FUNCTION_ERROR) {
 ///       printf("this vendor does not report busy information\n");
 ///     } else {
-///       printf("qrmi_resource_status_busy() failed: %s\n", qrmi_get_last_error());
+///       char *err = qrmi_get_last_error();
+///       printf("qrmi_resource_status_busy() failed: %s\n", err);
+///       qrmi_string_free(err);
 ///     }
 ///     qrmi_resource_status_free(status);
 ///   }
@@ -1368,7 +1372,9 @@ pub unsafe extern "C" fn qrmi_resource_status_busy(
 ///     } else if (rc == QRMI_RETURN_CODE_UNSUPPORTED_FUNCTION_ERROR) {
 ///       printf("this resource has no queue / does not report pending job count\n");
 ///     } else {
-///       printf("qrmi_resource_status_pending_job_count() failed: %s\n", qrmi_get_last_error());
+///       char *err = qrmi_get_last_error();
+///       printf("qrmi_resource_status_pending_job_count() failed: %s\n", err);
+///       qrmi_string_free(err);
 ///     }
 ///     qrmi_resource_status_free(status);
 ///   }
@@ -2717,6 +2723,7 @@ pub unsafe extern "C" fn qrmi_provider_least_busy(
 ///   } else {
 ///     const char *err = qrmi_get_last_error();
 ///     printf("error: %s\n", err);
+///     qrmi_string_free((char *)err);
 ///   }
 /// @endcode
 ///
