@@ -89,7 +89,8 @@ jobs:
     - name: Start Warden and mock QPU
       working-directory: warden
       run: |
-        uv venv .venv && uv pip install -p .venv -r requirements.txt
+        uv venv --seed .venv && uv pip install -p .venv -r requirements.txt
+        make install PYTHON=.venv/bin/python
         cat > config.yaml <<EOF
         api: {port: 4207, admin_users: ["$(id -u)"]}
         database: {backend: sqlite, name: $PWD/warden.db}
