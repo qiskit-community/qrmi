@@ -174,6 +174,11 @@ jobs:
   lua-ibm-quantum-system:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        lua: [ '5.2', '5.3', '5.4' ]
+    name: lua-ibm-quantum-system (Lua ${{ matrix.lua }})
     env:
       # Debug build without debug info: compiles and caches faster than --release.
       CARGO_PROFILE_DEV_DEBUG: 0
@@ -207,15 +212,15 @@ jobs:
         python-version: ${{ steps.sysinfo.outputs.python-version }}
         cache-dependency-glob: qsa-sim/requirements.txt
     - uses: actions-rust-lang/setup-rust-toolchain@v1
-    - name: Install Lua
-      run: sudo apt-get update && sudo apt-get install -y lua5.4 liblua5.4-dev pkg-config
+    - name: Install Lua ${{ matrix.lua }}
+      run: sudo apt-get update && sudo apt-get install -y lua${{ matrix.lua }} liblua${{ matrix.lua }}-dev pkg-config
     - name: Build libqrmi and the Lua module
       run: |
         make build DEBUG=1
         cmake -S lua -B lua/build \
           -DQRMI_INCLUDE_DIR="$GITHUB_WORKSPACE" \
           -DQRMI_LIBRARY="$GITHUB_WORKSPACE/target/debug/libqrmi.so" \
-          -DLUA_PKG_NAMES=lua5.4
+          -DLUA_PKG_NAMES=lua${{ matrix.lua }}
         cmake --build lua/build
     # Same simulator setup as the ibm-quantum-system job above.
     - name: Start Simulated Quantum Resource
@@ -231,7 +236,7 @@ jobs:
         curl -sf --retry 30 --retry-all-errors --retry-delay 1 "$fake_lagos_QRMI_IBM_QS_ENDPOINT/version"
     - name: Run tests
       timeout-minutes: 10
-      run: lua5.4 lua/tests/integration/test_ibm_quantum_system.lua lua/build
+      run: lua${{ matrix.lua }} lua/tests/integration/test_ibm_quantum_system.lua lua/build
     - if: failure()
       name: Show service logs
       working-directory: qsa-sim
