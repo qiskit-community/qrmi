@@ -2,7 +2,8 @@
 # End-to-end tests of the Python and Lua bindings against local stand-ins of on-prem quantum resources.
 # - wheel builds QRMI once (with Munge, needed by Pasqal Local) and shares it with every backend job.
 # - Each backend job starts its service, installs the wheel and runs python/tests/integration/test_<backend>.py.
-# - lua-<backend> jobs build libqrmi and the Lua module and run lua/tests/integration/test_<backend>.lua.
+# - libqrmi builds libqrmi.so and qrmi.h once and shares them with every lua-<backend> job.
+# - Each lua-<backend> job builds the Lua module against them and runs lua/tests/integration/test_<backend>.lua.
 # To add a backend, add a job that follows the same steps and a matching test file.
 
 name: E2E
@@ -172,17 +173,37 @@ jobs:
       working-directory: qsa-sim
       run: tail -n 200 qsa-sim.log moto.log
 
+  libqrmi:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # Debug build without debug info: compiles and caches faster than --release.
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+    - uses: actions/checkout@v6
+    - uses: actions-rust-lang/setup-rust-toolchain@v1
+    - name: Build libqrmi.so and qrmi.h
+      run: |
+        make build DEBUG=1
+        mkdir -p qrmi-install
+        cp target/debug/libqrmi.so qrmi.h qrmi-install/
+    - uses: actions/upload-artifact@v7
+      with:
+        name: e2e-libqrmi
+        path: qrmi-install/
+        if-no-files-found: error
+        retention-days: 1
+
   lua-ibm-quantum-system:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    needs: [libqrmi]
     strategy:
       fail-fast: false
       matrix:
         lua: [ '5.2', '5.3', '5.4' ]
     name: lua-ibm-quantum-system (Lua ${{ matrix.lua }})
     env:
-      # Debug build without debug info: compiles and caches faster than --release.
-      CARGO_PROFILE_DEV_DEBUG: 0
       RUST_LOG: 'off'
       RUST_BACKTRACE: '0'
       QSASIM_IAM_APIKEY: e2eapikey
@@ -212,15 +233,16 @@ jobs:
       with:
         python-version: ${{ steps.sysinfo.outputs.python-version }}
         cache-dependency-glob: qsa-sim/requirements.txt
-    - uses: actions-rust-lang/setup-rust-toolchain@v1
     - name: Install Lua ${{ matrix.lua }}
       run: sudo apt-get update && sudo apt-get install -y lua${{ matrix.lua }} liblua${{ matrix.lua }}-dev pkg-config
-    - name: Build libqrmi and the Lua module
+    - uses: actions/download-artifact@v8
+      with:
+        name: e2e-libqrmi
+        path: qrmi-install
+    - name: Build the Lua module
       run: |
-        make build DEBUG=1
         cmake -S lua -B lua/build \
-          -DQRMI_INCLUDE_DIR="$GITHUB_WORKSPACE" \
-          -DQRMI_LIBRARY="$GITHUB_WORKSPACE/target/debug/libqrmi.so" \
+          -DQRMI_ROOT="$GITHUB_WORKSPACE/qrmi-install" \
           -DLUA_PKG_NAMES=lua${{ matrix.lua }}
         cmake --build lua/build
     # Same simulator setup as the ibm-quantum-system job above.
