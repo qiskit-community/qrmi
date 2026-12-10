@@ -27,6 +27,8 @@ pub struct Client {
     pub(crate) base_url: String,
     /// HTTP client to interact with Pasqal Cloud service
     pub(crate) client: reqwest_middleware::ClientWithMiddleware,
+    /// Only this UID may decode the munge credentials this client mints
+    pub(crate) munge_uid_restriction: Option<u32>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -109,7 +111,7 @@ impl Client {
             reqwest::header::HeaderValue::from_static("application/json"),
         );
 
-        let token = munge::encode(b"")?;
+        let token = munge::encode(b"", self.munge_uid_restriction)?;
         headers.insert(
             reqwest::header::HeaderName::from_static("x-munge-cred"),
             reqwest::header::HeaderValue::from_str(&token).expect("invalid munge token"),
@@ -252,6 +254,8 @@ impl Client {
 pub struct ClientBuilder {
     /// The base URL this client sends requests to
     base_url: String,
+    /// Only this UID may decode the munge credentials the client mints
+    munge_uid_restriction: Option<u32>,
 }
 
 impl ClientBuilder {
@@ -266,7 +270,17 @@ impl ClientBuilder {
     /// ```
     pub fn new(base_url: impl Into<String>) -> Self {
         let base_url: String = base_url.into();
-        Self { base_url }
+        Self {
+            base_url,
+            munge_uid_restriction: None,
+        }
+    }
+
+    /// Restricts decoding of the minted munge credentials to `uid`
+    /// (typically the UID Warden runs as).
+    pub fn munge_uid_restriction(mut self, uid: u32) -> Self {
+        self.munge_uid_restriction = Some(uid);
+        self
     }
 
     /// Returns a [`Client`] that uses this [`ClientBuilder`] configuration.
@@ -288,6 +302,7 @@ impl ClientBuilder {
         Ok(Client {
             base_url: self.base_url.clone(),
             client: reqwest_builder.build(),
+            munge_uid_restriction: self.munge_uid_restriction,
         })
     }
 }

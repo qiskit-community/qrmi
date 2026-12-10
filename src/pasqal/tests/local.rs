@@ -119,3 +119,13 @@ async fn acquire_errors_name_missing_job_ids() {
         assert!(err.to_string().contains(missing));
     }
 }
+
+#[test]
+fn munge_uid_restriction_parsing_fail_raises_qrmi_error() {
+    let mut config = local_config();
+    config.insert("QRMI_MUNGE_UID_RESTRICTION".to_string(), "-1".to_string());
+    let Err(err) = PasqalLocal::from_config("backend_name", config) else {
+        panic!("expected an error passing '-1' to QRMI_MUNGE_UID_RESTRICTION, but got OK");
+    };
+    assert_eq!(QrmiErrorKind::ParseError, err.kind())
+}

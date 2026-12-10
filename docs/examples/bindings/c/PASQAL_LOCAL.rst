@@ -31,16 +31,19 @@ that a ``.env`` file is available under the current directory.
 
 .. _this example: https://github.com/qiskit-community/qrmi/tree/main/examples/qrmi/c/pasqal_local
 
-+------------------------------------+------------------------------------------------------------------------------------+
-| Environment variables              | Descriptions                                                                       |
-+====================================+====================================================================================+
-| ``<backend_name>_QRMI_WARDEN_URL`` | URL of the QPU middleware                                                          |
-|                                    | (e.g. ``http://localhost:4207``)                                                   |
-+------------------------------------+------------------------------------------------------------------------------------+
-| ``QRMI_JOB_UID``                   | ID of the user executing the job. Only required by ``qrmi_resource_acquire()``     |
-+------------------------------------+------------------------------------------------------------------------------------+
-| ``QRMI_JOB_ID``                    | ID of the job. Only required by ``qrmi_resource_acquire()``                        |
-+------------------------------------+------------------------------------------------------------------------------------+
++-----------------------------------------------+------------------------------------------------------------------------------------+
+| Environment variables                         | Descriptions                                                                       |
++===============================================+====================================================================================+
+| ``<backend_name>_QRMI_WARDEN_URL``            | URL of the QPU middleware                                                          |
+|                                               | (e.g. ``http://localhost:4207``)                                                   |
++-----------------------------------------------+------------------------------------------------------------------------------------+
+| ``QRMI_JOB_UID``                              | ID of the user executing the job. Only required by ``qrmi_resource_acquire()``     |
++-----------------------------------------------+------------------------------------------------------------------------------------+
+| ``QRMI_JOB_ID``                               | ID of the job. Only required by ``qrmi_resource_acquire()``                        |
++-----------------------------------------------+------------------------------------------------------------------------------------+
+| ``<backend_name>_QRMI_MUNGE_UID_RESTRICTION`` | Optional. Only this UID can decode the munge credentials QRMI mints                |
+|                                               | (typically the UID Warden runs as)                                                 |
++-----------------------------------------------+------------------------------------------------------------------------------------+
 
 Where ``<backend_name>`` is the backend name passed as the first
 argument (e.g. ``PASQAL_LOCAL``).

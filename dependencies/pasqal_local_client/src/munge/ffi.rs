@@ -9,7 +9,10 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-use std::os::raw::{c_char, c_int, c_void};
+use std::os::raw::{c_char, c_int, c_uint, c_void};
+
+/// `MUNGE_OPT_UID_RESTRICTION` from `munge.h`.
+pub(crate) const MUNGE_OPT_UID_RESTRICTION: c_int = 9;
 
 extern "C" {
     fn free(ptr: *mut c_void);
@@ -36,6 +39,10 @@ mod linked {
         ) -> c_int;
 
         fn munge_strerror(err: c_int) -> *const c_char;
+
+        fn munge_ctx_create() -> *mut c_void;
+        fn munge_ctx_set(ctx: *mut c_void, opt: c_int, ...) -> c_int;
+        fn munge_ctx_destroy(ctx: *mut c_void);
     }
 
     static LOG_ONCE: Once = Once::new();
@@ -57,6 +64,23 @@ mod linked {
     pub(crate) unsafe fn call_munge_strerror(err: c_int) -> Result<*const c_char, String> {
         Ok(munge_strerror(err))
     }
+
+    pub(crate) unsafe fn call_munge_ctx_create() -> Result<*mut c_void, String> {
+        Ok(munge_ctx_create())
+    }
+
+    pub(crate) unsafe fn call_munge_ctx_set_uint(
+        ctx: *mut c_void,
+        opt: c_int,
+        value: c_uint,
+    ) -> Result<c_int, String> {
+        Ok(munge_ctx_set(ctx, opt, value))
+    }
+
+    pub(crate) unsafe fn call_munge_ctx_destroy(ctx: *mut c_void) -> Result<(), String> {
+        munge_ctx_destroy(ctx);
+        Ok(())
+    }
 }
 
 // Fallback: dlopen libmunge at runtime so the client works on hosts that have qrmi
@@ -70,6 +94,9 @@ mod dynamic {
     type MungeEncodeFn =
         unsafe extern "C" fn(*mut *mut c_char, *mut c_void, *const c_void, c_int) -> c_int;
     type MungeStrerrorFn = unsafe extern "C" fn(c_int) -> *const c_char;
+    type MungeCtxCreateFn = unsafe extern "C" fn() -> *mut c_void;
+    type MungeCtxSetFn = unsafe extern "C" fn(*mut c_void, c_int, ...) -> c_int;
+    type MungeCtxDestroyFn = unsafe extern "C" fn(*mut c_void);
 
     struct Munge {
         // `encode` and `strerror` are raw fn pointers copied out of `Symbol<'lib, _>`, so the
@@ -78,6 +105,9 @@ mod dynamic {
         _lib: Library,
         encode: MungeEncodeFn,
         strerror: MungeStrerrorFn,
+        ctx_create: MungeCtxCreateFn,
+        ctx_set: MungeCtxSetFn,
+        ctx_destroy: MungeCtxDestroyFn,
     }
 
     static MUNGE: OnceLock<Munge> = OnceLock::new();
@@ -86,10 +116,16 @@ mod dynamic {
         let lib = Library::new(name)?;
         let encode = *lib.get::<MungeEncodeFn>(b"munge_encode\0")?;
         let strerror = *lib.get::<MungeStrerrorFn>(b"munge_strerror\0")?;
+        let ctx_create = *lib.get::<MungeCtxCreateFn>(b"munge_ctx_create\0")?;
+        let ctx_set = *lib.get::<MungeCtxSetFn>(b"munge_ctx_set\0")?;
+        let ctx_destroy = *lib.get::<MungeCtxDestroyFn>(b"munge_ctx_destroy\0")?;
         Ok(Munge {
             _lib: lib,
             encode,
             strerror,
+            ctx_create,
+            ctx_set,
+            ctx_destroy,
         })
     }
 
@@ -145,6 +181,23 @@ mod dynamic {
         Ok((munge()?.strerror)(err))
     }
 
+    pub(crate) unsafe fn call_munge_ctx_create() -> Result<*mut c_void, String> {
+        Ok((munge()?.ctx_create)())
+    }
+
+    pub(crate) unsafe fn call_munge_ctx_set_uint(
+        ctx: *mut c_void,
+        opt: c_int,
+        value: c_uint,
+    ) -> Result<c_int, String> {
+        Ok((munge()?.ctx_set)(ctx, opt, value))
+    }
+
+    pub(crate) unsafe fn call_munge_ctx_destroy(ctx: *mut c_void) -> Result<(), String> {
+        (munge()?.ctx_destroy)(ctx);
+        Ok(())
+    }
+
     #[cfg(test)]
     mod tests {
         use super::*;
@@ -165,9 +218,15 @@ mod dynamic {
 }
 
 #[cfg(feature = "munge")]
-pub(crate) use linked::{call_munge_encode as munge_encode, call_munge_strerror as munge_strerror};
+pub(crate) use linked::{
+    call_munge_ctx_create as munge_ctx_create, call_munge_ctx_destroy as munge_ctx_destroy,
+    call_munge_ctx_set_uint as munge_ctx_set_uint, call_munge_encode as munge_encode,
+    call_munge_strerror as munge_strerror,
+};
 
 #[cfg(not(feature = "munge"))]
 pub(crate) use dynamic::{
-    call_munge_encode as munge_encode, call_munge_strerror as munge_strerror,
+    call_munge_ctx_create as munge_ctx_create, call_munge_ctx_destroy as munge_ctx_destroy,
+    call_munge_ctx_set_uint as munge_ctx_set_uint, call_munge_encode as munge_encode,
+    call_munge_strerror as munge_strerror,
 };
