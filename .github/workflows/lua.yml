@@ -1,0 +1,121 @@
+# Lua binding workflow
+# - Triggered manually from the GitHub UI (Actions tab) or from another workflow.
+# - Lints the Lua binding (C sources and Lua scripts), builds it against
+#   libqrmi for every supported Lua version and runs the offline Lua tests
+#   in lua/tests (plus a valgrind memcheck pass on the newest Lua).
+
+name: lua
+on:
+  workflow_dispatch:
+  workflow_call:
+
+env:
+  CARGO_TERM_COLOR: always
+  # Keep libqrmi quiet during the tests; failures are asserted from Lua.
+  RUST_LOG: 'off'
+  RUST_BACKTRACE: '0'
+
+jobs:
+
+  lint-lua:
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v6
+    - name: Install luacheck
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y lua-check
+    - name: Lint Lua tests and examples (config in .luacheckrc)
+      run: luacheck --codes .
+
+  lint-c:
+    runs-on: ubuntu-24.04
+    needs: [build-libqrmi]
+    steps:
+    - uses: actions/checkout@v6
+    - name: Install cppcheck and Lua headers
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y cppcheck liblua5.4-dev
+    - name: Download libqrmi
+      uses: actions/download-artifact@v8
+      with:
+        name: lua-ci-libqrmi-x86_64
+        path: qrmi-install
+    - name: Static analysis of lua_qrmi.c
+      run: |
+        cppcheck --enable=warning,performance,portability \
+          --error-exitcode=1 --inline-suppr --std=c11 --quiet \
+          --suppress=missingIncludeSystem --suppress=toomanyconfigs \
+          -I qrmi-install -I /usr/include/lua5.4 \
+          lua/lua_qrmi.c
+
+  build-libqrmi:
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v6
+    - uses: actions-rust-lang/setup-rust-toolchain@v1
+    - name: Build libqrmi.so and qrmi.h
+      run: make build
+    - name: Stage libqrmi.so and qrmi.h
+      run: |
+        mkdir -p qrmi-install
+        cp target/release/libqrmi.so qrmi.h qrmi-install/
+    - name: Upload libqrmi
+      uses: actions/upload-artifact@v7
+      with:
+        name: lua-ci-libqrmi-x86_64
+        path: qrmi-install/
+        if-no-files-found: error
+        retention-days: 1
+
+  build-and-test:
+    runs-on: ubuntu-24.04
+    needs: [build-libqrmi]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lua: '5.2'
+            dev-package: liblua5.2-dev
+          - lua: '5.3'
+            dev-package: liblua5.3-dev
+          - lua: '5.4'
+            dev-package: liblua5.4-dev
+            memcheck: true
+    name: build-and-test (Lua ${{ matrix.lua }})
+    steps:
+    - uses: actions/checkout@v6
+    - name: Install Lua ${{ matrix.lua }}
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y lua${{ matrix.lua }} ${{ matrix.dev-package }} pkg-config
+        if [ "${{ matrix.memcheck }}" = "true" ]; then
+          sudo apt-get install -y valgrind
+        fi
+    - name: Download libqrmi
+      uses: actions/download-artifact@v8
+      with:
+        name: lua-ci-libqrmi-x86_64
+        path: qrmi-install
+    - name: Configure (CMake)
+      # --no-undefined makes missing Lua C API symbols (e.g. 5.2+ only
+      # functions on older Lua) fail at link time instead of at require() time.
+      run: |
+        cmake -S lua -B lua/build \
+          -DQRMI_ROOT="$GITHUB_WORKSPACE/qrmi-install" \
+          -DLUA_PKG_NAMES=lua${{ matrix.lua }} \
+          -DCMAKE_C_FLAGS="-Wall -Wextra -Werror" \
+          -DCMAKE_MODULE_LINKER_FLAGS="-Wl,--no-undefined"
+    - name: Build
+      run: cmake --build lua/build --verbose
+    - name: Check the module links against libqrmi
+      run: ldd lua/build/qrmi.so | grep libqrmi
+    - name: Run Lua tests
+      run: lua${{ matrix.lua }} lua/tests/test_qrmi.lua lua/build
+    - if: matrix.memcheck
+      name: Run Lua tests under valgrind
+      run: |
+        valgrind --error-exitcode=99 --leak-check=full \
+          --errors-for-leak-kinds=definite \
+          lua${{ matrix.lua }} lua/tests/test_qrmi.lua lua/build

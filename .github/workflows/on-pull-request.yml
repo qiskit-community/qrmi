@@ -30,6 +30,11 @@ jobs:
       format-check: true
       artifact-prefix: 'pr-${{ github.event.number }}'
 
+  # Lint, build and test the Lua binding (lua/) against libqrmi on Lua 5.1, 5.3 and 5.4.
+  lua:
+    if: github.repository_owner == 'qiskit-community'
+    uses: ./.github/workflows/lua.yml
+
   # Only x86_64 is selected for wheels in this workflow. The other architectures are handled in the on-schedule workflow.
   # Build, unit-test, lint and format check wheels.
   wheels:

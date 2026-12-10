@@ -18,13 +18,16 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
 # -----------------------------------------------------------------------------
-# Find Lua itself (standard/PUC-Rio Lua 5.1-5.4)
+# Find Lua itself (standard/PUC-Rio Lua 5.2-5.4)
 # -----------------------------------------------------------------------------
 find_package(PkgConfig REQUIRED)
 
-# The pkg-config name varies by distro (lua5.4 / lua5.3 / lua), so try each in turn
-set(_LUA_PKG_CANDIDATES lua5.4 lua5.3 lua5.1 lua)
-foreach(_pkg ${_LUA_PKG_CANDIDATES})
+# The pkg-config name varies by distro (lua5.4 / lua5.3 / lua), so try each in turn.
+# Override to pin a specific version when several are installed, e.g.
+#   cmake -DLUA_PKG_NAMES=lua5.2 ..
+set(LUA_PKG_NAMES lua5.4 lua5.3 lua5.2 lua CACHE STRING
+    "pkg-config module names to try, in order, when looking for Lua")
+foreach(_pkg ${LUA_PKG_NAMES})
     pkg_check_modules(LUA QUIET ${_pkg})
     if(LUA_FOUND)
         message(STATUS "Lua found via pkg-config: ${_pkg} (version ${LUA_VERSION})")

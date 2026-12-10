@@ -79,7 +79,7 @@ Prerequisites
          -  ``/usr/include/python3.1x``
          -  ``/usr/lib64/libpython3.1x.so``
 
-   - Standard Lua (PUC-Rio Lua 5.1-5.4)
+   - Standard Lua (PUC-Rio Lua 5.2-5.4)
    - :ref:`QRMI Standalone C library & header <building_core_qrmi_libraries>`
 
 -  Runtime requires the following tools:

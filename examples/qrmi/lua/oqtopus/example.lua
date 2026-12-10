@@ -37,7 +37,7 @@ end
 
 local id, id_err = resource:id()
 print("id:", id, id_err)
- 
+
 local rtype, rtype_err = resource:type()
 print("type:", rtype, rtype_err)
 
@@ -80,25 +80,35 @@ if not task_id then
 end
 print("task started, id =", task_id)
 
--- Poll until the task reaches a terminal status (completed/failed/cancelled).
+-- Poll until the task reaches a terminal status (completed/failed/cancelled),
+-- giving up after max_polls polls (one per second).
 local terminal_statuses = { completed = true, failed = true, cancelled = true }
+local max_polls = 600
+local polls = 0
 local status, status_err = resource:task_status(task_id)
 print("status = " .. tostring(status))
 
-while status and not terminal_statuses[status] do
+while status and not terminal_statuses[status] and polls < max_polls do
     os.execute("sleep 1")
+    polls = polls + 1
     status, status_err = resource:task_status(task_id)
     print("status = " .. tostring(status))
 end
 
+local timed_out = status ~= nil and not terminal_statuses[status]
 if not status then
     print("task_status failed:", status_err)
-elseif not terminal_statuses[status] then
+elseif timed_out then
+    -- Stop polling and stop the task (cancels it if still queued/running).
     print("warning: gave up after " .. max_polls .. " polls, last status = " .. status)
+    local stopped, stop_err = resource:task_stop(task_id)
+    print("task_stop:", stopped, stop_err)
 end
 
-local result = resource:task_result(task_id)
-print("result:", result)
+if not timed_out then
+    local result = resource:task_result(task_id)
+    print("result:", result)
+end
 
 resource:free()
 print("resource freed")
