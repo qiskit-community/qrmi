@@ -7,6 +7,11 @@ on:
   pull_request:
     branches: [ "main" ]
 
+# Every called workflow only needs to read the repository. A called workflow
+# cannot get more than this, so lua.yml and wheels.yml (contents: read) work.
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.repository }}-${{ github.ref }}-${{ github.head_ref }}-${{ github.workflow }}
   cancel-in-progress: true
@@ -30,7 +35,7 @@ jobs:
       format-check: true
       artifact-prefix: 'pr-${{ github.event.number }}'
 
-  # Lint, build and test the Lua binding (lua/) against libqrmi on Lua 5.1, 5.3 and 5.4.
+  # Lint, build and test the Lua binding (lua/) against libqrmi on Lua 5.2, 5.3 and 5.4.
   lua:
     if: github.repository_owner == 'qiskit-community'
     uses: ./.github/workflows/lua.yml
