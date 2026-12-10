@@ -5,7 +5,7 @@ A Lua binding for the QRMI C API. Implemented using the Lua C API approach for s
 
 ## Prerequisites
 
-* Standard Lua (PUC-Rio Lua 5.1-5.4)
+* Standard Lua (PUC-Rio Lua 5.2-5.4)
 * [QRMI Standalone C library & header](../README.md#standalone-c-library)
 
 ## Installation of Lua
@@ -35,7 +35,7 @@ sudo apt update
 sudo apt install lua5.4 liblua5.4-dev
 ```
 > [!NOTE]
-> You can replace `5.4` with other versions like `5.3` or `5.1` depending on your requirements.
+> You can replace `5.4` with other versions like `5.3` or `5.2` depending on your requirements.
 
 ## Building
 
@@ -79,6 +79,47 @@ cmake -DQRMI_INCLUDE_DIR=/path/to/include -DQRMI_LIBRARY=/path/to/libqrmi.so ..
 The directory containing `libqrmi.so` is automatically baked into the built
 artifact's RUNPATH, so there's no need to set `LD_LIBRARY_PATH` at runtime
 (verifiable with `readelf -d qrmi.so`).
+
+If several Lua versions are installed, pin the one to build against with
+`LUA_PKG_NAMES` (a pkg-config module name, or a list tried in order):
+```bash
+cmake -DQRMI_ROOT=/path/to/qrmi/install -DLUA_PKG_NAMES=lua5.2 ..
+```
+
+
+## Testing
+
+`tests/test_qrmi.lua` contains offline tests (no quantum backend or network
+access needed) covering argument validation, the `(nil, err)` convention, the
+config-file API and the resource lifecycle. It has no dependencies beyond Lua
+itself. Pass the directory containing the built `qrmi.so`:
+
+```bash
+lua5.4 tests/test_qrmi.lua build
+```
+
+`tests/integration/` holds end-to-end tests that drive a real QRMI backend.
+`test_ibm_quantum_system.lua` runs against
+[Simulated Quantum Resource](https://github.com/qrmi-community/simulated_quantum_resource)
+(the same setup as the Python e2e tests; see the `lua-ibm-quantum-system` job in
+[e2e.yml](../.github/workflows/e2e.yml) for the services and environment
+variables it needs):
+
+```bash
+lua5.4 tests/integration/test_ibm_quantum_system.lua build
+```
+
+Lua sources (tests and [examples](../examples/qrmi/lua)) are linted with
+[luacheck](https://github.com/lunarmodules/luacheck), configured in the
+repository's `.luacheckrc`. From the repository root:
+
+```bash
+luacheck .
+```
+
+The [`lua` GitHub Actions workflow](../.github/workflows/lua.yml) runs luacheck,
+cppcheck, and the build and tests on Lua 5.2, 5.3 and 5.4 (plus a valgrind
+memcheck on 5.4) for every pull request.
 
 
 ## Design notes

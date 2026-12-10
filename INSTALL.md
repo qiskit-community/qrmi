@@ -78,7 +78,7 @@ install the latest (and most thoroughly tested) version.
       - Libraries and header files needed for Python development (python3.1x-devel RPM for RHEL compatible OS)
         - `/usr/include/python3.1x`
         - `/usr/lib64/libpython3.1x.so`
-    - Standard Lua (PUC-Rio Lua 5.1-5.4)
+    - Standard Lua (PUC-Rio Lua 5.2-5.4)
     - QRMI Standalone C library & header
 - Runtime requires the following tools:
   - gcc (libgcc RPM for RHEL compatible OS)

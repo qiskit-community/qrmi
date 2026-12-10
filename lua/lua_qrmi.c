@@ -103,8 +103,11 @@ static const QrmiResourceType g_all_resource_types[] = {
 static QrmiReturnCode resource_type_from_string(const char *s, QrmiResourceType *out) {
     size_t n = sizeof(g_all_resource_types) / sizeof(g_all_resource_types[0]);
     for (size_t i = 0; i < n; i++) {
-        const char *name = qrmi_config_resource_type_to_str(g_all_resource_types[i]);
-        if (name && strcmp(name, s) == 0) {
+        /* The returned string is heap-allocated by QRMI and must be freed. */
+        char *name = (char *)qrmi_config_resource_type_to_str(g_all_resource_types[i]);
+        int match = name && strcmp(name, s) == 0;
+        qrmi_string_free(name);
+        if (match) {
             *out = g_all_resource_types[i];
             return QRMI_RETURN_CODE_SUCCESS;
         }
@@ -430,8 +433,9 @@ static int l_resource_type(lua_State *L) {
     QrmiResourceType type;
     QrmiReturnCode rc = qrmi_resource_type(ud->handle, &type);
     if (rc != QRMI_RETURN_CODE_SUCCESS) return push_qrmi_error(L, rc);
-    const char *type_str = qrmi_config_resource_type_to_str(type);
+    char *type_str = (char *)qrmi_config_resource_type_to_str(type);
     lua_pushstring(L, type_str ? type_str : "unknown");
+    qrmi_string_free(type_str);
     return 1;
 }
 
@@ -1380,8 +1384,9 @@ static int l_config_resource_def(lua_State *L) {
     lua_pushstring(L, def->name);
     lua_setfield(L, -2, "name");
 
-    const char *type_str = qrmi_config_resource_type_to_str(def->type);
+    char *type_str = (char *)qrmi_config_resource_type_to_str(def->type);
     lua_pushstring(L, type_str ? type_str : "unknown");
+    qrmi_string_free(type_str);
     lua_setfield(L, -2, "type");
 
     lua_pushboolean(L, def->is_dynamic);
