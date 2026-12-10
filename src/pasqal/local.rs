@@ -45,6 +45,8 @@ impl PasqalLocal {
     ///   Falls back to the deprecated `<backend_name>_QRMI_URL` if not set.
     /// * `<backend_name>_QRMI_JOB_ACQUISITION_TOKEN`: Warden session used by
     ///   `task_start()`, and by `release()` when called with an empty ID.
+    /// * `<backend_name>_QRMI_MUNGE_UID_RESTRICTION`: optional UID that alone
+    ///   may decode the minted munge credentials (typically Warden's UID).
     ///
     pub fn new(backend_name: &str) -> Result<Self> {
         Self::from_opt(backend_name, None)
@@ -99,8 +101,19 @@ impl PasqalLocal {
         let job_id = resolve_opt("QRMI_JOB_ID", config);
         let acquisition_token = resolve_opt(&format!("{prefix}QRMI_JOB_ACQUISITION_TOKEN"), config);
 
+        let uid_restriction_var = format!("{prefix}QRMI_MUNGE_UID_RESTRICTION");
+        let mut builder = ClientBuilder::new(url);
+        if let Some(uid) = resolve_opt(&uid_restriction_var, config) {
+            let uid = uid.parse::<u32>().map_err(|source| QrmiError::ParseError {
+                name: uid_restriction_var,
+                value: uid,
+                source: Box::new(source),
+            })?;
+            builder = builder.munge_uid_restriction(uid);
+        }
+
         Ok(Self {
-            api_client: ClientBuilder::new(url).build().unwrap(),
+            api_client: builder.build().unwrap(),
             backend_name: backend_name.to_string(),
             job_uid,
             job_id,
