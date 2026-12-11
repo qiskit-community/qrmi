@@ -2,6 +2,7 @@
 //
 // (C) Copyright IBM 2025-2026
 // (C) Copyright UKRI-STFC (Hartree Centre) 2026
+// (C) Copyright Pasqal 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE.txt file in the root directory
@@ -13,7 +14,8 @@
 
 #![allow(dead_code)]
 
-use anyhow::{bail, Result};
+use crate::error::QrmiError;
+use crate::Result;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::prelude::*;
@@ -41,7 +43,7 @@ pub enum ResourceType {
     MaestroLocal,
 }
 impl<'de> serde::Deserialize<'de> for ResourceType {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
     where
         D: serde::Deserializer<'de>,
     {
@@ -115,6 +117,11 @@ pub struct ResourceDef {
 
     /// environment variables
     pub environment: HashMap<String, String>,
+
+    /// Keys of `environment` that users must not override. Every key listed
+    /// here must also be present in `environment`.
+    #[serde(default)]
+    pub immutable_keys: Vec<String>,
 }
 
 impl ResourceDef {
@@ -157,21 +164,34 @@ pub struct Config {
 }
 impl Config {
     pub fn load(filename: &str) -> Result<Config> {
-        let f = match File::open(filename) {
-            Ok(v) => v,
-            Err(err) => {
-                bail!("Failed to open {}. reason = {}", filename, err);
-            }
-        };
+        let f = File::open(filename).map_err(|err| {
+            QrmiError::InvalidConfig(format!("Failed to open {}. reason = {}", filename, err))
+        })?;
 
         // reads qrmi_config.json and parse it.
         let mut buf_reader = BufReader::new(f);
         let mut config_json_str = String::new();
-        buf_reader.read_to_string(&mut config_json_str)?;
+        buf_reader
+            .read_to_string(&mut config_json_str)
+            .map_err(|err| {
+                QrmiError::InvalidConfig(format!("Failed to read {}. reason = {}", filename, err))
+            })?;
         // returns Err if fails to parse a file - invalid JSON, invalid resource type etc.
-        let items = serde_json::from_str::<ResourceDefs>(&config_json_str)?;
+        let items = serde_json::from_str::<ResourceDefs>(&config_json_str).map_err(|err| {
+            QrmiError::InvalidConfig(format!("Failed to parse {}. reason = {}", filename, err))
+        })?;
         let mut item_map: HashMap<String, ResourceDef> = HashMap::new();
         for item in items.resources {
+            if let Some(key) = item
+                .immutable_keys
+                .iter()
+                .find(|k| !item.environment.contains_key(*k))
+            {
+                return Err(QrmiError::InvalidConfig(format!(
+                    "Resource '{}': immutable key '{}' has no value in environment",
+                    item.name, key
+                )));
+            }
             item_map.insert(item.name.clone(), item);
         }
         Ok(Self {
@@ -179,3 +199,7 @@ impl Config {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "tests/config.rs"]
+mod tests;

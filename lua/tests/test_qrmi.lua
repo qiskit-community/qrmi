@@ -2,6 +2,7 @@
 -- This code is part of Qiskit.
 --
 -- (C) Copyright IBM 2026
+-- (C) Copyright Pasqal 2026
 --
 -- This code is licensed under the Apache License, Version 2.0. You may
 -- obtain a copy of this license in the LICENSE.txt file in the root directory
@@ -153,6 +154,7 @@ local CONFIG_JSON = [[
     {
       "name": "test_ibm",
       "type": "ibm-quantum-system",
+      "immutable_keys": ["QRMI_IBM_QS_ENDPOINT"],
       "environment": {
         "QRMI_IBM_QS_ENDPOINT": "http://localhost:8080",
         "QRMI_IBM_QS_TIMEOUT_SECONDS": "60"
@@ -197,11 +199,14 @@ test("config:resource_def returns the parsed definition", function()
         assert_type(def.environments, "table", "def.environments")
         assert_eq(def.environments.QRMI_IBM_QS_ENDPOINT, "http://localhost:8080", "env endpoint")
         assert_eq(def.environments.QRMI_IBM_QS_TIMEOUT_SECONDS, "60", "env timeout")
+        assert_eq(#def.immutable_keys, 1, "#def.immutable_keys")
+        assert_eq(def.immutable_keys[1], "QRMI_IBM_QS_ENDPOINT", "immutable_keys[1]")
 
         local def2 = assert(config:resource_def("test_pasqal"))
         assert_eq(def2.type, "pasqal-local", "def2.type")
         assert_eq(def2.is_dynamic, true, "def2.is_dynamic")
         assert_eq(next(def2.environments), nil, "def2.environments is empty")
+        assert_eq(#def2.immutable_keys, 0, "#def2.immutable_keys")
 
         config:free()
     end)
