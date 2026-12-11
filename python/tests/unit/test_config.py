@@ -26,6 +26,7 @@ def _write(tmp_path, immutable_keys):
 
 
 def test_immutable_keys_exposed(tmp_path):
+    """ResourceDef.immutable_keys returns the keys listed in the config file."""
     path = _write(tmp_path, ["QRMI_PASQAL_LOCAL_URL"])
     assert Config.load(path).resource_map["r"].immutable_keys == [
         "QRMI_PASQAL_LOCAL_URL"
@@ -33,6 +34,7 @@ def test_immutable_keys_exposed(tmp_path):
 
 
 def test_immutable_key_without_value_raises(tmp_path):
+    """Loading fails when an immutable key has no value in environment."""
     path = _write(tmp_path, ["QRMI_SECURITY_PARAM"])
     with pytest.raises(ConfigError, match="QRMI_SECURITY_PARAM"):
         Config.load(path)
