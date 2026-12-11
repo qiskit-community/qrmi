@@ -1,6 +1,7 @@
 /*  This code is part of Qiskit.
  *
  * (C) Copyright IBM 2026
+ * (C) Copyright Pasqal 2026
  *
  * This code is licensed under the Apache License, Version 2.0. You may
  * obtain a copy of this license in the LICENSE.txt file in the root directory
@@ -1356,6 +1357,7 @@ static lua_qrmi_config_t *check_config(lua_State *L, int idx) {
  *   --   type = "ibm-quantum-system",
  *   --   is_dynamic = false,
  *   --   environments = { QRMI_IBM_QUANTUM_TOKEN = "...", ... },
+ *   --   immutable_keys = { "QRMI_IBM_QUANTUM_TOKEN", ... },
  *   -- }
  * @endcode
  *
@@ -1400,6 +1402,13 @@ static int l_config_resource_def(lua_State *L) {
         lua_settable(L, -3);
     }
     lua_setfield(L, -2, "environments");
+
+    lua_newtable(L);
+    for (size_t i = 0; i < def->immutable_keys.length; i++) {
+        lua_pushstring(L, def->immutable_keys.keys[i]);
+        lua_rawseti(L, -2, (lua_Integer)(i + 1));
+    }
+    lua_setfield(L, -2, "immutable_keys");
 
     qrmi_config_resource_def_free(def);
     return 1;

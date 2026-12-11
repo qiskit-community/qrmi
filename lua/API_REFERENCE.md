@@ -321,6 +321,7 @@ Structure of `def`:
         QRMI_IBM_QCS_ENDPOINT = "...",
         QRMI_IBM_QCS_IAM_ENDPOINT = "...",
     },
+    immutable_keys = { "QRMI_IBM_QCS_ENDPOINT" },
 }
 ```
 

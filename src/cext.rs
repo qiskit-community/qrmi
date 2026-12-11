@@ -176,6 +176,16 @@ pub struct EnvironmentVariables {
     length: usize,
 }
 
+/// Names of environment variables that users must not override
+#[repr(C)]
+#[derive(Debug)]
+pub struct ImmutableKeys {
+    /// Ptr to the first key in the list, NULL when the list is empty
+    keys: *mut *mut c_char,
+    /// Number of keys included in the list
+    length: usize,
+}
+
 /// Resource definition in QRMI configuration file
 #[repr(C)]
 #[derive(Debug)]
@@ -188,6 +198,8 @@ pub struct ResourceDef {
     is_dynamic: bool,
     /// environment variables for this resource
     environments: EnvironmentVariables,
+    /// environment variables that users must not override for this resource
+    immutable_keys: ImmutableKeys,
 }
 
 /// Type alias for the C ResourceDef struct (used in qrmi_provider_new).
@@ -231,11 +243,27 @@ unsafe fn rebuild_resource_def(def: &ResourceDef) -> anyhow::Result<crate::model
 
     let environment = envvars_to_hashmap(&def.environments)?;
 
+    let mut immutable_keys = Vec::new();
+    if !def.immutable_keys.keys.is_null() {
+        for i in 0..def.immutable_keys.length {
+            let ptr = *def.immutable_keys.keys.add(i);
+            if !ptr.is_null() {
+                immutable_keys.push(
+                    CStr::from_ptr(ptr)
+                        .to_str()
+                        .map_err(|e| anyhow::anyhow!("Invalid UTF-8 in immutable key: {}", e))?
+                        .to_string(),
+                );
+            }
+        }
+    }
+
     Ok(crate::models::ResourceDef {
         name,
         r#type: def.r#type.clone(),
         is_dynamic: def.is_dynamic,
         environment,
+        immutable_keys,
     })
 }
 
@@ -475,13 +503,12 @@ pub unsafe extern "C" fn qrmi_config_load(filename: *const c_char) -> *mut Confi
     ffi_helpers::null_pointer_check!(filename, std::ptr::null_mut());
 
     if let Ok(file) = CStr::from_ptr(filename).to_str() {
-        let result = Box::new(Config::load(file));
-        match *result {
+        match Config::load(file) {
             Ok(v) => {
                 return Box::into_raw(Box::new(v));
             }
             Err(err) => {
-                _set_last_error(format!("{:?}", err));
+                _record_error(err);
             }
         }
     }
@@ -539,6 +566,10 @@ pub unsafe extern "C" fn qrmi_config_free(ptr: *mut Config) -> ReturnCode {
 ///         QrmiKeyValue envvar = envvars.variables[j];
 ///         printf("%s = %s\n", envvar.key, envvar.value);
 ///       }
+///       QrmiImmutableKeys immutable = res->immutable_keys;
+///       for (size_t j = 0; j < immutable.length; j++) {
+///         printf("immutable: %s\n", immutable.keys[j]);
+///       }
 ///     }
 ///   }
 /// @endcode
@@ -567,6 +598,18 @@ pub unsafe extern "C" fn qrmi_config_resource_def_get(
                     value: CString::new(value.clone()).unwrap().into_raw(),
                 });
             }
+            let c_immutable: Vec<*mut c_char> = resource
+                .immutable_keys
+                .iter()
+                .map(|k| CString::new(k.as_str()).unwrap().into_raw())
+                .collect();
+            let immutable_len = c_immutable.len();
+            let immutable_ptr = if immutable_len == 0 {
+                std::ptr::null_mut()
+            } else {
+                let boxed = c_immutable.into_boxed_slice();
+                Box::into_raw(boxed) as *mut *mut c_char
+            };
             let boxed_res = Box::new(ResourceDef {
                 name: CString::new(resource.name.clone()).unwrap().into_raw(),
                 r#type: resource.r#type.clone(),
@@ -574,6 +617,10 @@ pub unsafe extern "C" fn qrmi_config_resource_def_get(
                 environments: EnvironmentVariables {
                     variables: c_envvars.as_mut_ptr(),
                     length: c_envvars.len(),
+                },
+                immutable_keys: ImmutableKeys {
+                    keys: immutable_ptr,
+                    length: immutable_len,
                 },
             });
 
@@ -704,6 +751,19 @@ pub unsafe extern "C" fn qrmi_config_resource_def_free(ptr: *mut ResourceDef) ->
             }
         }
         let _ = Vec::from_raw_parts(envvars.variables, envvars.length, envvars.length);
+        let immutable = resource_def.immutable_keys;
+        if !immutable.keys.is_null() {
+            for i in 0..immutable.length {
+                let ptr = *immutable.keys.add(i);
+                if !ptr.is_null() {
+                    let _ = CString::from_raw(ptr);
+                }
+            }
+            let _ = Box::from_raw(std::ptr::slice_from_raw_parts_mut(
+                immutable.keys,
+                immutable.length,
+            ));
+        }
     }
     ReturnCode::Success
 }

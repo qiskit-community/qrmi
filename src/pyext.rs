@@ -429,6 +429,12 @@ impl PyResourceDef {
     pub fn environment(&self) -> std::collections::HashMap<String, String> {
         self.inner.environment.clone()
     }
+
+    /// Names of environment variables that must not be overridden by users.
+    #[getter]
+    pub fn immutable_keys(&self) -> Vec<String> {
+        self.inner.immutable_keys.clone()
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -714,10 +720,9 @@ impl PyConfig {
     /// Loads a QRMI config file.
     #[staticmethod]
     pub fn load(path: &str) -> PyResult<Self> {
-        match crate::models::Config::load(path) {
-            Ok(inner) => Ok(Self { inner }),
-            Err(e) => Err(pyo3::exceptions::PyRuntimeError::new_err(e.to_string())),
-        }
+        crate::models::Config::load(path)
+            .map(|inner| Self { inner })
+            .map_err(to_py_err)
     }
 
     /// Returns a dict mapping resource name to ResourceDef.
