@@ -429,6 +429,13 @@ impl PyResourceDef {
     pub fn environment(&self) -> std::collections::HashMap<String, String> {
         self.inner.environment.clone()
     }
+
+    /// Attributes of environment variables, e.g.
+    /// `{"QRMI_IBM_QCS_IAM_APIKEY": ["credential"]}`.
+    #[getter]
+    pub fn environment_attributes(&self) -> std::collections::HashMap<String, Vec<String>> {
+        self.inner.environment_attributes.clone()
+    }
 }
 
 // ---------------------------------------------------------------------------
