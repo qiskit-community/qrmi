@@ -1,0 +1,86 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "QRMI Config",
+    "description": "Definitions of QPU resources loaded by QRMI (qrmi_config.json)",
+    "version": "1.0.0",
+    "type": "object",
+    "required": ["resources"],
+    "properties": {
+        "$schema": {
+            "description": "Path or URL of this schema, for editors. Ignored by QRMI.",
+            "type": "string"
+        },
+        "resources": {
+            "description": "QPU resources.",
+            "type": "array",
+            "items": { "$ref": "#/$defs/resource" }
+        }
+    },
+    "additionalProperties": false,
+    "$defs": {
+        "resource": {
+            "type": "object",
+            "required": ["name", "type", "environment"],
+            "properties": {
+                "name": {
+                    "description": "Resource identifier, e.g. a QPU or backend name. Environment variables are set for the job with the prefix `<name>_`.",
+                    "type": "string",
+                    "minLength": 1
+                },
+                "type": {
+                    "description": "Resource type.",
+                    "enum": [
+                        "ibm-quantum-system",
+                        "ibm-quantum-compute-service",
+                        "pasqal-cloud",
+                        "pasqal-local",
+                        "alice-bob-felis",
+                        "iqm-server",
+                        "oqtopus",
+                        "maestro-local"
+                    ]
+                },
+                "is_dynamic": {
+                    "description": "Whether backends are discovered at runtime rather than listed here.",
+                    "type": "boolean",
+                    "default": false
+                },
+                "environment": {
+                    "description": "Environment variables to set for this resource: variable name -> value.",
+                    "type": "object",
+                    "propertyNames": { "$ref": "#/$defs/envVarName" },
+                    "additionalProperties": {
+                        "description": "Value of the environment variable.",
+                        "type": "string"
+                    }
+                },
+                "environment_attributes": {
+                    "description": "Attributes of environment variables: variable name -> list of attribute names. A variable may be listed even if it is not in `environment`, e.g. one that users set in their job environment.",
+                    "type": "object",
+                    "propertyNames": { "$ref": "#/$defs/envVarName" },
+                    "additionalProperties": {
+                        "description": "Attribute names of the environment variable.",
+                        "type": "array",
+                        "uniqueItems": true,
+                        "items": { "$ref": "#/$defs/envVarAttribute" }
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "envVarName": {
+            "description": "Environment variable name, without the `<resource_id>_` prefix.",
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "envVarAttribute": {
+            "description": "Attribute of an environment variable. To add an attribute, add an entry here.",
+            "oneOf": [
+                {
+                    "const": "credential",
+                    "description": "The value is a credential. Consumers such as spank_qrmi must not write it to logs."
+                }
+            ]
+        }
+    }
+}
