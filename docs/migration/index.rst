@@ -12,6 +12,7 @@ Migration Guides
 .. toctree::
     :maxdepth: 2
     
+    v0.29.0_environment_attributes
     v0.28.0
     v0.27.0_ibm_executor
     v0.26.3
