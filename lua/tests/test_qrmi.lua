@@ -156,6 +156,9 @@ local CONFIG_JSON = [[
       "environment": {
         "QRMI_IBM_QS_ENDPOINT": "http://localhost:8080",
         "QRMI_IBM_QS_TIMEOUT_SECONDS": "60"
+      },
+      "environment_attributes": {
+        "QRMI_IBM_QS_IAM_APIKEY": ["credential"]
       }
     },
     {
@@ -203,6 +206,17 @@ test("config:resource_def returns the parsed definition", function()
         assert_eq(def2.is_dynamic, true, "def2.is_dynamic")
         assert_eq(next(def2.environments), nil, "def2.environments is empty")
 
+        config:free()
+    end)
+end)
+
+test("config:env_has_attribute reads environment_attributes", function()
+    with_config_file(CONFIG_JSON, function(path)
+        local config = assert(qrmi.load_config(path))
+        assert_eq(config:env_has_attribute("test_ibm", "QRMI_IBM_QS_IAM_APIKEY", "credential"), true, "apikey")
+        assert_eq(config:env_has_attribute("test_ibm", "QRMI_IBM_QS_ENDPOINT", "credential"), false, "endpoint")
+        assert_eq(config:env_has_attribute("test_pasqal", "QRMI_IBM_QS_IAM_APIKEY", "credential"), false, "no block")
+        assert_eq(config:env_has_attribute("unknown", "QRMI_IBM_QS_IAM_APIKEY", "credential"), false, "unknown resource")
         config:free()
     end)
 end)
