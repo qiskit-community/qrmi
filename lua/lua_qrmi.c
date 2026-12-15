@@ -1406,6 +1406,38 @@ static int l_config_resource_def(lua_State *L) {
 }
 
 /**
+ * @brief Lua: config:env_has_attribute(resource_id, key, name) -> boolean
+ *
+ * Returns whether an environment variable of a resource has the given
+ * attribute in the `environment_attributes` block of qrmi_config.json.
+ *
+ * Lua usage:
+ * @code
+ *   if config:env_has_attribute("ibm_kingston", "QRMI_IBM_QCS_IAM_APIKEY", "credential") then
+ *       -- do not log the value
+ *   end
+ * @endcode
+ *
+ * @param L Lua state. Stack arguments:
+ *   - [1] config (qrmi.config userdata)
+ *   - [2] resource_id (string)
+ *   - [3] key (string): variable name, without the `{resource_id}_` prefix
+ *   - [4] name (string): attribute name
+ * @return Number of values pushed onto the Lua stack: 1 (boolean). false if
+ *         the variable does not have the attribute or the resource is not
+ *         defined.
+ */
+static int l_config_env_has_attribute(lua_State *L) {
+    lua_qrmi_config_t *ud = check_config(L, 1);
+    const char *resource_id = luaL_checkstring(L, 2);
+    const char *key = luaL_checkstring(L, 3);
+    const char *name = luaL_checkstring(L, 4);
+
+    lua_pushboolean(L, qrmi_config_env_has_attribute(ud->handle, resource_id, key, name));
+    return 1;
+}
+
+/**
  * @brief Free the underlying QrmiConfig, if not already freed.
  *
  * Safe to call multiple times; a no-op once the handle is NULL.
@@ -1449,8 +1481,9 @@ static int l_config_gc(lua_State *L) {
 
 /** @brief Method table installed on the `qrmi.config` metatable's __index. */
 static const luaL_Reg config_methods[] = {
-    {"resource_def", l_config_resource_def},
-    {"free",         l_config_free},
+    {"resource_def",      l_config_resource_def},
+    {"env_has_attribute", l_config_env_has_attribute},
+    {"free",              l_config_free},
     {"__gc",         l_config_gc},
     {NULL, NULL}
 };

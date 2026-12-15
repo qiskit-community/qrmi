@@ -236,6 +236,7 @@ unsafe fn rebuild_resource_def(def: &ResourceDef) -> anyhow::Result<crate::model
         r#type: def.r#type.clone(),
         is_dynamic: def.is_dynamic,
         environment,
+        environment_attributes: std::collections::HashMap::new(),
     })
 }
 
@@ -610,6 +611,60 @@ pub unsafe extern "C" fn qrmi_config_resource_type_to_str(r#type: ResourceType) 
         return type_as_str.into_raw();
     }
     std::ptr::null()
+}
+
+/// @ingroup QrmiConfig
+/// Returns true if an environment variable of a resource has the given
+/// attribute in the `environment_attributes` block of qrmi_config.json, e.g.
+///
+/// @code{.json}
+///   "environment_attributes": { "QRMI_IBM_QCS_IAM_APIKEY": ["credential"] }
+/// @endcode
+///
+/// QRMI does not interpret the attribute names.
+///
+/// # Safety
+///
+/// * `config` must be a handle returned by `qrmi_config_load()`.
+///
+/// * The memory pointed to by `resource_id`, `key` and `name` must contain a valid nul terminator.
+///
+/// # Example
+///
+/// @code
+///   if (qrmi_config_env_has_attribute(cnf, "ibm_kingston", "QRMI_IBM_QCS_IAM_APIKEY", "credential")) {
+///     printf("QRMI_IBM_QCS_IAM_APIKEY is a credential\n");
+///   }
+/// @endcode
+///
+/// @param (config) [in] a Config handle
+/// @param (resource_id) [in] resource identifier
+/// @param (key) [in] environment variable name, without the `<resource_id>_` prefix
+/// @param (name) [in] attribute name
+/// @return true if the variable has the attribute. false if not, or if the resource is not defined or any argument is NULL.
+/// @version 0.29.0
+#[no_mangle]
+pub unsafe extern "C" fn qrmi_config_env_has_attribute(
+    config: *mut Config,
+    resource_id: *const c_char,
+    key: *const c_char,
+    name: *const c_char,
+) -> bool {
+    crate::common::initialize();
+    if config.is_null() || resource_id.is_null() || key.is_null() || name.is_null() {
+        return false;
+    }
+    let (Ok(resource_id), Ok(key), Ok(name)) = (
+        CStr::from_ptr(resource_id).to_str(),
+        CStr::from_ptr(key).to_str(),
+        CStr::from_ptr(name).to_str(),
+    ) else {
+        return false;
+    };
+    (*config)
+        .resource_map
+        .get(resource_id)
+        .is_some_and(|res| res.env_has_attribute(key, name))
 }
 
 /// @ingroup QrmiConfig

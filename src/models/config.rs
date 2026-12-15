@@ -115,6 +115,12 @@ pub struct ResourceDef {
 
     /// environment variables
     pub environment: HashMap<String, String>,
+
+    /// Attributes of environment variables, keyed by variable name, e.g.
+    /// `{"QRMI_IBM_QCS_IAM_APIKEY": ["credential"]}`. Optional. QRMI does not
+    /// interpret the attribute names; see [`ResourceDef::env_has_attribute`].
+    #[serde(default)]
+    pub environment_attributes: HashMap<String, Vec<String>>,
 }
 
 impl ResourceDef {
@@ -122,6 +128,15 @@ impl ResourceDef {
     /// discovered via ResourceProvider::resources()).
     pub fn is_dynamic(&self) -> bool {
         self.is_dynamic
+    }
+
+    /// Returns true if the environment variable `key` has the attribute `name`
+    /// in `environment_attributes`. `key` is the variable name as written in
+    /// qrmi_config.json, without the `<resource_id>_` prefix.
+    pub fn env_has_attribute(&self, key: &str, name: &str) -> bool {
+        self.environment_attributes
+            .get(key)
+            .is_some_and(|attrs| attrs.iter().any(|a| a == name))
     }
 }
 
@@ -177,5 +192,55 @@ impl Config {
         Ok(Self {
             resource_map: item_map,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn load_reads_environment_attributes() {
+        let path =
+            std::env::temp_dir().join(format!("qrmi_config_test_{}.json", std::process::id()));
+        std::fs::write(
+            &path,
+            r#"{ "resources": [
+                {
+                    "name": "ibm_kingston",
+                    "type": "ibm-quantum-compute-service",
+                    "environment": {
+                        "QRMI_IBM_QCS_IAM_APIKEY": "xxxx",
+                        "QRMI_IBM_QCS_SERVICE_CRN": "crn"
+                    },
+                    "environment_attributes": {
+                        "QRMI_IBM_QCS_IAM_APIKEY": ["credential"],
+                        "QRMI_IBM_QCS_SERVICE_CRN": ["credential"]
+                    }
+                },
+                {
+                    "name": "garnet",
+                    "type": "iqm-server",
+                    "environment": { "QRMI_IQM_ISA_TOKEN": "yyyy" }
+                }
+            ] }"#,
+        )
+        .unwrap();
+        let config = Config::load(path.to_str().unwrap()).unwrap();
+        std::fs::remove_file(&path).unwrap();
+
+        let expected: HashMap<String, Vec<String>> = HashMap::from([
+            ("QRMI_IBM_QCS_IAM_APIKEY".into(), vec!["credential".into()]),
+            ("QRMI_IBM_QCS_SERVICE_CRN".into(), vec!["credential".into()]),
+        ]);
+        assert_eq!(
+            config.resource_map["ibm_kingston"].environment_attributes,
+            expected
+        );
+
+        // A resource without the block loads with no attributes.
+        assert!(config.resource_map["garnet"]
+            .environment_attributes
+            .is_empty());
     }
 }

@@ -53,14 +53,34 @@
                         "description": "Value of the environment variable.",
                         "type": "string"
                     }
+                },
+                "environment_attributes": {
+                    "description": "Attributes of environment variables: variable name -> list of attribute names. A variable may be listed even if it is not in `environment`, e.g. one that users set in their job environment.",
+                    "type": "object",
+                    "propertyNames": { "$ref": "#/$defs/envVarName" },
+                    "additionalProperties": {
+                        "description": "Attribute names of the environment variable.",
+                        "type": "array",
+                        "uniqueItems": true,
+                        "items": { "$ref": "#/$defs/envVarAttribute" }
+                    }
                 }
             },
             "additionalProperties": false
         },
         "envVarName": {
-            "description": "Environment variable name. Set for the job with the prefix `<name>_` of the resource.",
+            "description": "Environment variable name, without the `<resource_id>_` prefix.",
             "type": "string",
             "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "envVarAttribute": {
+            "description": "Attribute of an environment variable. To add an attribute, add an entry here.",
+            "oneOf": [
+                {
+                    "const": "credential",
+                    "description": "The value is a credential. Consumers such as spank_qrmi must not write it to logs."
+                }
+            ]
         }
     }
 }

@@ -324,6 +324,38 @@ Structure of `def`:
 }
 ```
 
+### `config:env_has_attribute(resource_id, key, name)`
+
+Returns whether an environment variable of a resource has the attribute `name`
+in the `environment_attributes` block of the config file:
+
+```json
+"environment_attributes": { "QRMI_IBM_QCS_IAM_APIKEY": ["credential"] }
+```
+
+`key` is the variable name without the `{resource_id}_` prefix.
+
+**Returns:** `true` or `false`. `false` also if the resource is not defined.
+
+```lua
+if config:env_has_attribute("ibm_kingston", "QRMI_IBM_QCS_IAM_APIKEY", "credential") then
+    -- do not log the value
+end
+```
+
+This method does not exist in older QRMI versions. Code that must also run
+with them can check for the method first; `config.env_has_attribute` is `nil`
+when it is not available:
+
+```lua
+local function env_has_attribute(config, resource_id, key, name)
+    if config.env_has_attribute == nil then
+        return false  -- older QRMI
+    end
+    return config:env_has_attribute(resource_id, key, name)
+end
+```
+
 ### `config:free()`
 
 Explicitly frees the config. Also auto-frees via `__gc`.
