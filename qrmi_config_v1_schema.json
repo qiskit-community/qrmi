@@ -1,0 +1,66 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "QRMI Config",
+    "description": "Definitions of QPU resources loaded by QRMI (qrmi_config.json)",
+    "version": "1.0.0",
+    "type": "object",
+    "required": ["resources"],
+    "properties": {
+        "$schema": {
+            "description": "Path or URL of this schema, for editors. Ignored by QRMI.",
+            "type": "string"
+        },
+        "resources": {
+            "description": "QPU resources.",
+            "type": "array",
+            "items": { "$ref": "#/$defs/resource" }
+        }
+    },
+    "additionalProperties": false,
+    "$defs": {
+        "resource": {
+            "type": "object",
+            "required": ["name", "type", "environment"],
+            "properties": {
+                "name": {
+                    "description": "Resource identifier, e.g. a QPU or backend name. Environment variables are set for the job with the prefix `<name>_`.",
+                    "type": "string",
+                    "minLength": 1
+                },
+                "type": {
+                    "description": "Resource type.",
+                    "enum": [
+                        "ibm-quantum-system",
+                        "ibm-quantum-compute-service",
+                        "pasqal-cloud",
+                        "pasqal-local",
+                        "alice-bob-felis",
+                        "iqm-server",
+                        "oqtopus",
+                        "maestro-local"
+                    ]
+                },
+                "is_dynamic": {
+                    "description": "Whether backends are discovered at runtime rather than listed here.",
+                    "type": "boolean",
+                    "default": false
+                },
+                "environment": {
+                    "description": "Environment variables to set for this resource: variable name -> value.",
+                    "type": "object",
+                    "propertyNames": { "$ref": "#/$defs/envVarName" },
+                    "additionalProperties": {
+                        "description": "Value of the environment variable.",
+                        "type": "string"
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "envVarName": {
+            "description": "Environment variable name. Set for the job with the prefix `<name>_` of the resource.",
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        }
+    }
+}
