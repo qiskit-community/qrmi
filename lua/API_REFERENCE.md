@@ -343,6 +343,19 @@ if config:env_has_attribute("ibm_kingston", "QRMI_IBM_QCS_IAM_APIKEY", "credenti
 end
 ```
 
+This method does not exist in older QRMI versions. Code that must also run
+with them can check for the method first; `config.env_has_attribute` is `nil`
+when it is not available:
+
+```lua
+local function env_has_attribute(config, resource_id, key, name)
+    if config.env_has_attribute == nil then
+        return false  -- older QRMI
+    end
+    return config:env_has_attribute(resource_id, key, name)
+end
+```
+
 ### `config:free()`
 
 Explicitly frees the config. Also auto-frees via `__gc`.
