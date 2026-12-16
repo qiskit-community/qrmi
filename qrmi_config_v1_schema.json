@@ -79,6 +79,10 @@
                 {
                     "const": "credential",
                     "description": "The value is a credential. Consumers such as spank_qrmi must not write it to logs."
+                },
+                {
+                    "const": "config_only",
+                    "description": "Users cannot override the value. Consumers such as spank_qrmi must ignore a value set by the user as `<resource_id>_<KEY>` in the job environment and use only the value from this file, or leave the variable unset if this file has none."
                 }
             ]
         }
