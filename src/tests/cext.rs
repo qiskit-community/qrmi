@@ -72,3 +72,78 @@ fn env_has_attribute_reads_environment_attributes() {
     }
     std::fs::remove_file(path).unwrap();
 }
+
+/// Copies a returned string array and frees it.
+unsafe fn take_string_array(num: usize, arr: *mut *mut c_char) -> Vec<String> {
+    let out = (0..num)
+        .map(|i| CStr::from_ptr(*arr.add(i)).to_str().unwrap().to_string())
+        .collect();
+    assert!(matches!(
+        qrmi_string_array_free(num, arr),
+        ReturnCode::Success
+    ));
+    out
+}
+
+#[test]
+fn resource_names_get_returns_and_frees_the_list() {
+    let path = std::env::temp_dir().join(format!("qrmi_cext_names_{}.json", std::process::id()));
+    std::fs::write(
+        &path,
+        r#"{ "resources": [
+            { "name": "a_res", "type": "pasqal-local", "environment": {} },
+            { "name": "b_res", "type": "pasqal-local", "environment": {} }
+        ] }"#,
+    )
+    .unwrap();
+    let path_c = CString::new(path.to_str().unwrap()).unwrap();
+    unsafe {
+        let cnf = qrmi_config_load(path_c.as_ptr());
+        assert!(!cnf.is_null());
+        let mut num: usize = 0;
+        let mut arr: *mut *mut c_char = std::ptr::null_mut();
+
+        let rc = qrmi_config_resource_names_get(cnf, &mut num, &mut arr);
+        assert!(matches!(rc, ReturnCode::Success));
+        let mut names = take_string_array(num, arr);
+        names.sort();
+        assert_eq!(names, vec!["a_res", "b_res"]);
+
+        // Every output pointer is checked.
+        let rc = qrmi_config_resource_names_get(cnf, std::ptr::null_mut(), &mut arr);
+        assert!(matches!(rc, ReturnCode::NullPointerError));
+        let rc = qrmi_config_resource_names_get(cnf, &mut num, std::ptr::null_mut());
+        assert!(matches!(rc, ReturnCode::NullPointerError));
+
+        qrmi_config_free(cnf);
+    }
+    std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn resource_names_get_returns_null_for_no_resources() {
+    let path = std::env::temp_dir().join(format!("qrmi_cext_no_names_{}.json", std::process::id()));
+    std::fs::write(&path, r#"{ "resources": [] }"#).unwrap();
+    let path_c = CString::new(path.to_str().unwrap()).unwrap();
+    unsafe {
+        let cnf = qrmi_config_load(path_c.as_ptr());
+        assert!(!cnf.is_null());
+        let mut num: usize = 99;
+        let mut arr: *mut *mut c_char = std::ptr::dangling_mut();
+        let rc = qrmi_config_resource_names_get(cnf, &mut num, &mut arr);
+        assert!(matches!(rc, ReturnCode::Success));
+        assert_eq!(num, 0);
+        assert!(arr.is_null());
+        // An empty list frees cleanly; NULL with a non-zero size is still an error.
+        assert!(matches!(
+            qrmi_string_array_free(0, arr),
+            ReturnCode::Success
+        ));
+        assert!(matches!(
+            qrmi_string_array_free(1, std::ptr::null_mut()),
+            ReturnCode::NullPointerError
+        ));
+        qrmi_config_free(cnf);
+    }
+    std::fs::remove_file(path).unwrap();
+}

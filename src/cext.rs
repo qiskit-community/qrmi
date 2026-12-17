@@ -426,7 +426,7 @@ pub unsafe extern "C" fn qrmi_string_free(ptr: *mut c_char) -> ReturnCode {
 /// @endcode
 ///
 /// @param (size) [in] number of strings in a string array
-/// @param (array) [in] a pointer to a string array to be free
+/// @param (array) [in] a pointer to a string array to be free. May be NULL when `size` is 0 (an empty list).
 /// @return @ref QrmiReturnCode::QRMI_RETURN_CODE_SUCCESS if succeeded.
 /// @version 0.6.0
 #[no_mangle]
@@ -437,7 +437,12 @@ pub unsafe extern "C" fn qrmi_string_array_free(
 ) -> ReturnCode {
     crate::common::initialize();
     if array.is_null() {
-        return ReturnCode::NullPointerError;
+        // An empty list is returned as NULL with size 0.
+        return if size == 0 {
+            ReturnCode::Success
+        } else {
+            ReturnCode::NullPointerError
+        };
     }
 
     unsafe {
@@ -447,8 +452,37 @@ pub unsafe extern "C" fn qrmi_string_array_free(
                 let _ = CString::from_raw(ptr);
             }
         }
-        let _ = Box::from_raw(array);
+        // The array was allocated as a boxed slice of `size` pointers.
+        let _ = Box::from_raw(std::ptr::slice_from_raw_parts_mut(array, size));
     }
+    ReturnCode::Success
+}
+
+/// Hands `items` to C as a string array to be freed with qrmi_string_array_free().
+/// An empty list becomes NULL with a count of 0.
+unsafe fn to_c_string_array(
+    items: Vec<String>,
+    count: *mut usize,
+    array: *mut *mut *mut c_char,
+) -> ReturnCode {
+    let mut ptrs: Vec<*mut c_char> = Vec::with_capacity(items.len());
+    for item in items {
+        match CString::new(item) {
+            Ok(s) => ptrs.push(s.into_raw()),
+            Err(_) => {
+                for p in ptrs {
+                    let _ = CString::from_raw(p);
+                }
+                return ReturnCode::Error;
+            }
+        }
+    }
+    *count = ptrs.len();
+    *array = if ptrs.is_empty() {
+        std::ptr::null_mut()
+    } else {
+        Box::into_raw(ptrs.into_boxed_slice()) as *mut *mut c_char
+    };
     ReturnCode::Success
 }
 
@@ -790,7 +824,7 @@ pub unsafe extern "C" fn qrmi_config_resource_def_free(ptr: *mut ResourceDef) ->
 ///
 /// @param (config) [in] A Config handle
 /// @param (num_names) [out] number of resource names in the list
-/// @param (names) [out] A list of the resource names if succeeded. Must call qrmi_string_array_free() to free if no longer used.
+/// @param (names) [out] A list of the resource names if succeeded, NULL if there are none. Must call qrmi_string_array_free() to free if no longer used.
 /// @return @ref QrmiReturnCode::QRMI_RETURN_CODE_SUCCESS if succeeded.
 /// @version 0.6.0
 #[no_mangle]
@@ -801,27 +835,12 @@ pub unsafe extern "C" fn qrmi_config_resource_names_get(
     names: *mut *mut *mut c_char,
 ) -> ReturnCode {
     crate::common::initialize();
-    if config.is_null() || names.is_null() {
+    if config.is_null() || num_names.is_null() || names.is_null() {
         return ReturnCode::NullPointerError;
     }
 
-    let keys = (*config).resource_map.keys();
-    let count = keys.len();
-    let mut raw_ptrs: Vec<*mut c_char> = Vec::with_capacity(count);
-    for key in keys {
-        let str_c = CString::new(key.as_str()).unwrap();
-        raw_ptrs.push(str_c.into_raw());
-    }
-
-    let boxed_array = raw_ptrs.into_boxed_slice();
-    let raw = boxed_array.as_ptr() as *mut *mut c_char;
-    std::mem::forget(boxed_array);
-
-    unsafe {
-        *num_names = count;
-        *names = raw;
-    }
-    ReturnCode::Success
+    let keys: Vec<String> = (*config).resource_map.keys().cloned().collect();
+    to_c_string_array(keys, num_names, names)
 }
 
 /// @ingroup Qrmi
@@ -2339,7 +2358,7 @@ pub unsafe extern "C" fn qrmi_resource_metadata_value(
 ///
 /// @param (metadata) [in] A QrmiResourceMetadata handle
 /// @param (num_keys) [out] number of keys available in the metadata
-/// @param (key_names) [out] A list of metadata key names if succeeded. Must call qrmi_string_array_free() to free if no longer used.
+/// @param (key_names) [out] A list of metadata key names if succeeded, NULL if there are none. Must call qrmi_string_array_free() to free if no longer used.
 /// @return @ref QrmiReturnCode::QRMI_RETURN_CODE_SUCCESS if succeeded.
 /// cbindgen:ptrs-as-arrays=[[key_names;]]
 #[no_mangle]
@@ -2349,27 +2368,12 @@ pub unsafe extern "C" fn qrmi_resource_metadata_keys(
     key_names: *mut *mut *mut c_char,
 ) -> ReturnCode {
     crate::common::initialize();
-    if metadata.is_null() {
+    if metadata.is_null() || num_keys.is_null() || key_names.is_null() {
         return ReturnCode::NullPointerError;
     }
 
-    let keys = (*metadata).inner.keys();
-    let count = keys.len();
-    let mut raw_ptrs: Vec<*mut c_char> = Vec::with_capacity(count);
-    for key in keys {
-        let str_c = CString::new(key.as_str()).unwrap();
-        raw_ptrs.push(str_c.into_raw());
-    }
-
-    let boxed_array = raw_ptrs.into_boxed_slice();
-    let raw = boxed_array.as_ptr() as *mut *mut c_char;
-    std::mem::forget(boxed_array);
-
-    unsafe {
-        *num_keys = count;
-        *key_names = raw;
-    }
-    ReturnCode::Success
+    let keys: Vec<String> = (*metadata).inner.keys().cloned().collect();
+    to_c_string_array(keys, num_keys, key_names)
 }
 
 // ---------------------------------------------------------------------------

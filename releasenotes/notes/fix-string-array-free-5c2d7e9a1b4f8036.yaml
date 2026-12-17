@@ -1,0 +1,11 @@
+---
+fixes:
+  - |
+    ``qrmi_string_array_free()`` now frees the array with the size it was allocated with (an
+    array of ``size`` pointers, not one pointer), and accepts ``NULL`` with a size of 0.
+  - |
+    ``qrmi_config_resource_names_get()`` and ``qrmi_resource_metadata_keys()`` return ``NULL``
+    with a count of 0 for an empty list, instead of a dangling pointer that
+    ``qrmi_string_array_free()`` then tried to free. Both now also return
+    ``QRMI_RETURN_CODE_NULL_POINTER_ERROR`` when the count pointer is ``NULL``, which
+    ``qrmi_resource_metadata_keys()`` did not check at all for either output pointer.
