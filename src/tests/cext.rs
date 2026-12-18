@@ -147,3 +147,57 @@ fn resource_names_get_returns_null_for_no_resources() {
     }
     std::fs::remove_file(path).unwrap();
 }
+
+#[test]
+fn resource_def_get_hands_over_env_vars_and_frees_them() {
+    let path = std::env::temp_dir().join(format!("qrmi_cext_def_env_{}.json", std::process::id()));
+    std::fs::write(
+        &path,
+        r#"{ "resources": [
+            { "name": "with_env", "type": "pasqal-local",
+              "environment": { "A": "1", "B": "2", "C": "3", "D": "4", "E": "5" } },
+            { "name": "no_env", "type": "pasqal-local", "environment": {} }
+        ] }"#,
+    )
+    .unwrap();
+    let path_c = CString::new(path.to_str().unwrap()).unwrap();
+    unsafe {
+        let cnf = qrmi_config_load(path_c.as_ptr());
+        assert!(!cnf.is_null());
+
+        // Five variables (a Vec built by push() would have capacity 8).
+        let def = qrmi_config_resource_def_get(cnf, c"with_env".as_ptr());
+        assert!(!def.is_null());
+        let envs = &(*def).environments;
+        assert_eq!(envs.length, 5);
+        let mut pairs: Vec<(String, String)> = (0..envs.length)
+            .map(|i| {
+                let kv = &*envs.variables.add(i);
+                (
+                    CStr::from_ptr(kv.key).to_str().unwrap().to_string(),
+                    CStr::from_ptr(kv.value).to_str().unwrap().to_string(),
+                )
+            })
+            .collect();
+        pairs.sort();
+        assert_eq!(pairs[0], ("A".to_string(), "1".to_string()));
+        assert_eq!(pairs[4], ("E".to_string(), "5".to_string()));
+        assert!(matches!(
+            qrmi_config_resource_def_free(def),
+            ReturnCode::Success
+        ));
+
+        // No variables: NULL with a length of 0, freed cleanly.
+        let def = qrmi_config_resource_def_get(cnf, c"no_env".as_ptr());
+        assert!(!def.is_null());
+        assert_eq!((*def).environments.length, 0);
+        assert!((*def).environments.variables.is_null());
+        assert!(matches!(
+            qrmi_config_resource_def_free(def),
+            ReturnCode::Success
+        ));
+
+        qrmi_config_free(cnf);
+    }
+    std::fs::remove_file(path).unwrap();
+}

@@ -1,0 +1,10 @@
+---
+fixes:
+  - |
+    The arrays that ``qrmi_config_resource_def_get()`` (environment variables),
+    ``qrmi_provider_resources()`` and ``qrmi_service_resources()`` hand to C are now allocated
+    with exactly ``length`` elements and freed with that layout by
+    ``qrmi_config_resource_def_free()`` and ``qrmi_provider_resources_free()`` /
+    ``qrmi_service_resources_free()``. Before, they were handed over as a ``Vec`` whose capacity
+    could be larger than its length, and freed as if both were equal. An empty array is now
+    ``NULL`` with a length of 0.
