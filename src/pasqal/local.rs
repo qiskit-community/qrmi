@@ -109,7 +109,7 @@ impl PasqalLocal {
                 value: uid,
                 source: Box::new(source),
             })?;
-            builder = builder.munge_uid_restriction(uid);
+            builder = builder.with_munge_uid_restriction(uid);
         }
 
         Ok(Self {

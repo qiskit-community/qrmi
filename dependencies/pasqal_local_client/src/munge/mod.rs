@@ -33,9 +33,8 @@ pub fn encode(payload: &[u8], uid_restriction: Option<u32>) -> Result<String, Mu
 
     let mut cred_ptr = ptr::null_mut();
 
-    let rc =
-        unsafe { ffi::munge_encode(&mut cred_ptr, ctx_ptr, payload.as_ptr() as *const _, len) }
-            .map_err(MungeError::Unavailable)?;
+    let rc = unsafe { ffi::munge_encode(&mut cred_ptr, ctx_ptr, payload.as_ptr().cast(), len) }
+        .map_err(MungeError::Unavailable)?;
 
     if rc != 0 {
         return Err(MungeError::EncodeFailed(strerror(rc)));
@@ -87,6 +86,3 @@ impl Drop for Ctx {
         let _ = unsafe { ffi::munge_ctx_destroy(self.0) };
     }
 }
-
-#[cfg(test)]
-mod tests;

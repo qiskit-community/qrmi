@@ -99,8 +99,8 @@ mod dynamic {
     type MungeCtxDestroyFn = unsafe extern "C" fn(*mut c_void);
 
     struct Munge {
-        // `encode` and `strerror` are raw fn pointers copied out of `Symbol<'lib, _>`, so the
-        // borrow checker no longer ties them to the library. Owning the `Library` here
+        // `encode`, `strerror` and the others are raw fn pointers copied out of `Symbol<'lib, _>`,
+        // so the borrow checker no longer ties them to the library. Owning the `Library` here
         // defers its `dlclose` until this struct is dropped, keeping them valid.
         _lib: Library,
         encode: MungeEncodeFn,

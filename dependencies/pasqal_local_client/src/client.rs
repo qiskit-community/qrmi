@@ -278,7 +278,7 @@ impl ClientBuilder {
 
     /// Restricts decoding of the minted munge credentials to `uid`
     /// (typically the UID Warden runs as).
-    pub fn munge_uid_restriction(mut self, uid: u32) -> Self {
+    pub fn with_munge_uid_restriction(mut self, uid: u32) -> Self {
         self.munge_uid_restriction = Some(uid);
         self
     }
