@@ -53,4 +53,4 @@ exclude = [
     'dependencies/quantum_compute_client/.openapi-generator/*',
 ]
 
-accept = [200, 403]
+accept = [200, 202, 403]
