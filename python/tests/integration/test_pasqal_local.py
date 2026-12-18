@@ -12,9 +12,9 @@
 
 """End-to-end tests for Pasqal Local against Warden and its mock QPU.
 
-Requires `munged`, a running Warden and a mock QPU started with ``MOCK_QPU_API_EMUL`` set,
-so submitted sequences are emulated with QuTiP. Also requires these environment variables:
-``PASQAL_LOCAL_QRMI_WARDEN_URL``, ``QRMI_JOB_UID`` and ``QRMI_JOB_ID``.
+Requires `munged`, a running Warden (as the test user) and a mock QPU started with
+``MOCK_QPU_API_EMUL`` set, so submitted sequences are emulated with QuTiP. Also requires these
+environment variables: ``PASQAL_LOCAL_QRMI_WARDEN_URL``, ``QRMI_JOB_UID`` and ``QRMI_JOB_ID``.
 """
 
 import os
@@ -52,6 +52,26 @@ def fixture_sequence(qrmi):
     seq.add(Pulse.ConstantPulse(500, 2 * np.pi, 0, 0), "rydberg")
     seq.measure("ground-rydberg")
     return seq
+
+
+def restricted_qrmi(monkeypatch, uid):
+    """Return a resource whose munge credentials only `uid` can decode."""
+    # Read when the resource is created, so set it before.
+    monkeypatch.setenv(f"{RESOURCE}_QRMI_MUNGE_UID_RESTRICTION", str(uid))
+    return QuantumResource(RESOURCE, ResourceType.PasqalLocal)
+
+
+def test_munge_uid_restriction_to_warden(monkeypatch):
+    """Warden accepts credentials restricted to its own UID (it runs as the test user)."""
+    qrmi = restricted_qrmi(monkeypatch, os.getuid())
+    qrmi.release(qrmi.acquire())
+
+
+def test_munge_uid_restriction_to_other_user(monkeypatch):
+    """Warden rejects credentials restricted to another UID."""
+    qrmi = restricted_qrmi(monkeypatch, os.getuid() + 1)
+    with pytest.raises(RuntimeError, match="restricted to another user than Warden's"):
+        qrmi.acquire()
 
 
 def test_status_online(qrmi):
