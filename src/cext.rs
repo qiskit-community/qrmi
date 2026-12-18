@@ -170,7 +170,7 @@ pub struct KeyValue {
 #[repr(C)]
 #[derive(Debug)]
 pub struct EnvironmentVariables {
-    /// Ptr to the first key-value pair in the list
+    /// Ptr to the first key-value pair in the list. NULL if the list is empty.
     variables: *mut KeyValue,
     /// Number of key-value pairs included in the list
     length: usize,
@@ -486,6 +486,24 @@ unsafe fn to_c_string_array(
     ReturnCode::Success
 }
 
+/// Hands `items` to C as an array of exactly `items.len()` elements, to be
+/// freed with free_c_array(). An empty list becomes NULL with a length of 0.
+fn into_c_array<T>(items: Vec<T>) -> (*mut T, usize) {
+    if items.is_empty() {
+        return (std::ptr::null_mut(), 0);
+    }
+    let boxed = items.into_boxed_slice();
+    let len = boxed.len();
+    (Box::into_raw(boxed) as *mut T, len)
+}
+
+/// Frees an array made by into_c_array(). Does nothing for NULL.
+unsafe fn free_c_array<T>(ptr: *mut T, len: usize) {
+    if !ptr.is_null() {
+        let _ = Box::from_raw(std::ptr::slice_from_raw_parts_mut(ptr, len));
+    }
+}
+
 /// @ingroup QrmiConfig
 /// Loads qrmi_config.json and returns it as Config.
 ///
@@ -602,17 +620,13 @@ pub unsafe extern "C" fn qrmi_config_resource_def_get(
                     value: CString::new(value.clone()).unwrap().into_raw(),
                 });
             }
+            let (variables, length) = into_c_array(c_envvars);
             let boxed_res = Box::new(ResourceDef {
                 name: CString::new(resource.name.clone()).unwrap().into_raw(),
                 r#type: resource.r#type.clone(),
                 is_dynamic: resource.is_dynamic,
-                environments: EnvironmentVariables {
-                    variables: c_envvars.as_mut_ptr(),
-                    length: c_envvars.len(),
-                },
+                environments: EnvironmentVariables { variables, length },
             });
-
-            std::mem::forget(c_envvars);
             return Box::into_raw(boxed_res);
         }
     }
@@ -792,7 +806,7 @@ pub unsafe extern "C" fn qrmi_config_resource_def_free(ptr: *mut ResourceDef) ->
                 let _ = CString::from_raw((*item).value);
             }
         }
-        let _ = Vec::from_raw_parts(envvars.variables, envvars.length, envvars.length);
+        free_c_array(envvars.variables, envvars.length);
     }
     ReturnCode::Success
 }
@@ -2507,6 +2521,7 @@ pub unsafe extern "C" fn qrmi_provider_free(ptr: *mut ResourceProvider) -> Retur
 #[repr(C)]
 pub struct QuantumResources {
     /// Pointer to the first element in the contiguous array of `QrmiQuantumResource` handles.
+    /// NULL if there are none.
     pub resources: *mut *mut QuantumResource,
     /// Number of handles in the array.
     pub length: usize,
@@ -2590,8 +2605,7 @@ pub unsafe extern "C" fn qrmi_provider_resources(
 
     match result {
         Ok(resource_list) => {
-            let count = resource_list.len();
-            let mut raw_ptrs: Vec<*mut QuantumResource> = resource_list
+            let raw_ptrs: Vec<*mut QuantumResource> = resource_list
                 .into_iter()
                 .map(|r| {
                     Box::into_raw(Box::new(QuantumResource {
@@ -2601,11 +2615,9 @@ pub unsafe extern "C" fn qrmi_provider_resources(
                 })
                 .collect();
 
-            let ptr = raw_ptrs.as_mut_ptr();
-            std::mem::forget(raw_ptrs);
-
+            let (ptr, length) = into_c_array(raw_ptrs);
             (*resources_out).resources = ptr;
-            (*resources_out).length = count;
+            (*resources_out).length = length;
             ReturnCode::Success
         }
         Err(err) => _fail(err),
@@ -2649,7 +2661,7 @@ pub unsafe extern "C" fn qrmi_provider_resources_free(
                 let _ = Box::from_raw(p);
             }
         }
-        let _ = Vec::from_raw_parts(ptr, length, length);
+        free_c_array(ptr, length);
     }
     (*resources).resources = std::ptr::null_mut();
     (*resources).length = 0;
@@ -2811,8 +2823,7 @@ pub unsafe extern "C" fn qrmi_service_resources(
     match result {
         Ok(service) => {
             let resource_map = service.into_resource_map();
-            let count = resource_map.len();
-            let mut raw_ptrs: Vec<*mut QuantumResource> = resource_map
+            let raw_ptrs: Vec<*mut QuantumResource> = resource_map
                 .into_values()
                 .map(|r| {
                     Box::into_raw(Box::new(QuantumResource {
@@ -2822,11 +2833,9 @@ pub unsafe extern "C" fn qrmi_service_resources(
                 })
                 .collect();
 
-            let ptr = raw_ptrs.as_mut_ptr();
-            std::mem::forget(raw_ptrs);
-
+            let (ptr, length) = into_c_array(raw_ptrs);
             (*resources_out).resources = ptr;
-            (*resources_out).length = count;
+            (*resources_out).length = length;
             ReturnCode::Success
         }
         Err(err) => _fail(err),
