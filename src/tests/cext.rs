@@ -167,12 +167,12 @@ fn resource_def_get_hands_over_env_vars_and_frees_them() {
 
         // Five variables (a Vec built by push() would have capacity 8).
         let def = qrmi_config_resource_def_get(cnf, c"with_env".as_ptr());
-        assert!(!def.is_null());
-        let envs = &(*def).environments;
+        let envs = &def.as_ref().expect("with_env is defined").environments;
         assert_eq!(envs.length, 5);
-        let mut pairs: Vec<(String, String)> = (0..envs.length)
-            .map(|i| {
-                let kv = &*envs.variables.add(i);
+        let vars = std::slice::from_raw_parts(envs.variables, envs.length);
+        let mut pairs: Vec<(String, String)> = vars
+            .iter()
+            .map(|kv| {
                 (
                     CStr::from_ptr(kv.key).to_str().unwrap().to_string(),
                     CStr::from_ptr(kv.value).to_str().unwrap().to_string(),
@@ -189,9 +189,9 @@ fn resource_def_get_hands_over_env_vars_and_frees_them() {
 
         // No variables: NULL with a length of 0, freed cleanly.
         let def = qrmi_config_resource_def_get(cnf, c"no_env".as_ptr());
-        assert!(!def.is_null());
-        assert_eq!((*def).environments.length, 0);
-        assert!((*def).environments.variables.is_null());
+        let envs = &def.as_ref().expect("no_env is defined").environments;
+        assert_eq!(envs.length, 0);
+        assert!(envs.variables.is_null());
         assert!(matches!(
             qrmi_config_resource_def_free(def),
             ReturnCode::Success
