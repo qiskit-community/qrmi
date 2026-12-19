@@ -1,4 +1,4 @@
-maturin[patchelf]==1.12.2
+maturin[patchelf]==1.16.0
 pylint==4.0.9
 black[jupyter]==26.10.1
 pytest==9.0.3
