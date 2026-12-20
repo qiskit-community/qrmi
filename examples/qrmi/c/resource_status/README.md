@@ -24,6 +24,7 @@ Because QRMI is an environment variable driven software library, all configurati
 | pasqal-cloud | {resource_id}_QRMI_PASQAL_CLOUD_PROJECT_ID |  Pasqal Cloud Project ID to access the QPU |
 | | {resource_id}_QRMI_PASQAL_CLOUD_AUTH_TOKEN | Pasqal Cloud Auth Token (optional when username/password are configured) |
 | pasqal-local | {resource_id}_QRMI_WARDEN_URL | URL of the QPU middleware (e.g. `http://localhost:4207`). Falls back to the deprecated `<backend_name>_QRMI_URL` if not set. |
+| | {resource_id}_QRMI_MUNGE_UID_RESTRICTION | Optional. Only this UID can decode the munge credentials QRMI mints (typically the UID Warden runs as). |
 | alice-bob-felis | {resource_id}_QRMI_AB_FELIS_API_KEY | API key to access Alice & Bob Felis |
 | | {resource_id}_QRMI_AB_FELIS_BASE_ENDPOINT | API endpoint URL |
 

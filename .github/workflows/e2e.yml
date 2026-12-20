@@ -66,8 +66,6 @@ jobs:
     env:
       PASQAL_LOCAL_QRMI_WARDEN_URL: http://127.0.0.1:4207
       QRMI_JOB_ID: "1"
-      # Emulate submitted sequences with QuTiP instead of returning canned results.
-      MOCK_QPU_API_EMUL: "1"
     steps:
     - uses: actions/checkout@v6
     - uses: actions/checkout@v6
@@ -98,9 +96,9 @@ jobs:
         database: {backend: sqlite, name: $PWD/warden.db}
         qpu: {uri: "http://127.0.0.1:8000"}
         EOF
-        .venv/bin/alembic -c warden/api/alembic.ini upgrade head
-        nohup .venv/bin/python -m uvicorn mock_qpu_api.app:app --app-dir tests > mock-qpu.log 2>&1 &
-        nohup .venv/bin/python -m warden > warden.log 2>&1 &
+        # Both targets run in the foreground; `run` also applies the database migrations.
+        nohup make start-qutip-qpu > mock-qpu.log 2>&1 &
+        nohup make run > warden.log 2>&1 &
         curl -sf --retry 30 --retry-all-errors --retry-delay 1 "$PASQAL_LOCAL_QRMI_WARDEN_URL/accessible"
     - uses: actions/download-artifact@v8
       with:
