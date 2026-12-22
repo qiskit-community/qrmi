@@ -135,7 +135,7 @@ Quantum Resource Management Interface (QRMI)
 .. |PyPI - Python Version| image:: https://img.shields.io/pypi/pyversions/qrmi
 .. |manylinux| image:: https://img.shields.io/badge/manylinux-2__28-blue.svg?logo=linux&logoColor=white
 .. |C99| image:: https://img.shields.io/badge/C-C99-blue.svg?logo=c&logoColor=white
-.. |Lua| image:: https://img.shields.io/badge/lua-5.4%2B-blue.svg?logo=lua&logoColor=white
+.. |Lua| image:: https://img.shields.io/badge/lua-5.2%2B-blue.svg?logo=lua&logoColor=white
 .. |Minimum rustc 1.91| image:: https://img.shields.io/badge/rustc-1.91+-blue.svg
    :target: https://rust-lang.github.io/rfcs/2495-min-rust-version.html
 .. |Downloads| image:: https://img.shields.io/pypi/dm/qrmi.svg
