@@ -17,7 +17,7 @@ Quantum Resource Management Interface (QRMI)
 .. rubric:: Supported Vendors
    :class: centered
 
-.. grid:: 1 2 5 5
+.. grid:: 1 2 3 6
 
     .. grid-item::
 
@@ -61,6 +61,14 @@ Quantum Resource Management Interface (QRMI)
 
     .. grid-item::
 
+        .. figure:: /_static/images/qoro-quantum-logo-light.png
+           :figclass: light-only
+           :width: 70%
+           :target: https://qoroquantum.net/
+           :align: center
+
+    .. grid-item::
+
         .. figure:: /_static/images/ibm-quantum-logo-dark.png
            :figclass: dark-only
            :width: 90%
@@ -97,6 +105,14 @@ Quantum Resource Management Interface (QRMI)
            :figclass: dark-only
            :width: 100%
            :target: https://oqtopus-team.github.io/
+           :align: center
+
+    .. grid-item::
+
+        .. figure:: /_static/images/qoro-quantum-logo-dark.png
+           :figclass: dark-only
+           :width: 70%
+           :target: https://qoroquantum.net/
            :align: center
 
 .. raw:: html
